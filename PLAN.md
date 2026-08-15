@@ -62,37 +62,37 @@ WinampCheck` passes 43 checks.
 The foundation of everything visual. Build it standalone and prove it works with the `SkinDump`
 tool before any of it touches the UI.
 
-- [ ] `Skin/ZipArchive.swift` — minimal ZIP reader. Parse the end-of-central-directory record,
+- [x] `Skin/ZipArchive.swift` — minimal ZIP reader. Parse the end-of-central-directory record,
       walk the central directory, inflate stored (method 0) and deflate (method 8) entries via
       `Compression`'s raw-DEFLATE stream. Case-insensitive lookup. Flatten nested directories.
       Guard against zip-slip paths and absurd declared sizes.
-- [ ] `Skin/BMPDecoder.swift` — from-scratch BMP decoder. Must handle: 24-bit and 32-bit
+- [x] `Skin/BMPDecoder.swift` — from-scratch BMP decoder. Must handle: 24-bit and 32-bit
       `BI_RGB`; 8-bit and 4-bit indexed with palette; `BI_BITFIELDS`; `RLE8`; negative height
       (top-down rows); rows padded to 4-byte boundaries. Output a premultiplied-alpha `CGImage`.
       Return `nil` rather than crashing on malformed input.
-- [ ] `Skin/SkinSprites.swift` — the sprite atlas: an enum of every sprite name and its
+- [x] `Skin/SkinSprites.swift` — the sprite atlas: an enum of every sprite name and its
       `(sheet, x, y, width, height)`. Transcribe from the tables in `CLAUDE.md` and the
       reference URLs. This is the largest mechanical file in the project; get it right once.
-- [ ] `Skin/VisColorParser.swift` — `viscolor.txt` → 24 `NSColor`s. Format is one
+- [x] `Skin/VisColorParser.swift` — `viscolor.txt` → 24 `NSColor`s. Format is one
       `r,g,b` triple per line, comments after `//`. Indices 0 = background, 1 = grid,
       2–17 = analyzer gradient bottom→top, 18 = analyzer peak dot, 19 = oscilloscope base,
       20–22 = oscilloscope shades, 23 = unused. Tolerate short files by padding from base.
-- [ ] `Skin/PleditParser.swift` — `pledit.txt` → normal / current / normalbg / selectedbg /
+- [x] `Skin/PleditParser.swift` — `pledit.txt` → normal / current / normalbg / selectedbg /
       mbFG / mbBG colors (`#RRGGBB`, sometimes 3-digit) plus `Font` name.
-- [ ] `Skin/RegionParser.swift` — `region.txt` → per-window `CGPath`. INI-style sections
+- [x] `Skin/RegionParser.swift` — `region.txt` → per-window `CGPath`. INI-style sections
       (`[Normal]`, `[WindowShade]`, `[Equalizer]`, `[EqualizerWS]`) with `NumPoints` and
       `PointList` keys; `NumPoints` gives polygon vertex counts, `PointList` is a flat
       `x,y,x,y…` stream split across those polygons.
-- [ ] `Skin/Skin.swift` — immutable loaded skin: sprite images, colors, region paths, font name.
-- [ ] `Skin/SkinLoader.swift` — `.wsz` / `.zip` / plain directory → `Skin`, with per-sheet
+- [x] `Skin/Skin.swift` — immutable loaded skin: sprite images, colors, region paths, font name.
+- [x] `Skin/SkinLoader.swift` — `.wsz` / `.zip` / plain directory → `Skin`, with per-sheet
       fallback to the base skin for anything missing.
-- [ ] `Sources/SkinDump/main.swift` — CLI: take a skin path, write every decoded sprite as a
+- [x] `Sources/SkinDump/main.swift` — CLI: take a skin path, write every decoded sprite as a
       named PNG plus a `report.txt` listing what was found, missing, or malformed.
 
-**Verify:** `swift run SkinDump <a real .wsz> --out /tmp/dump` produces one PNG per sprite.
-Open a handful — the transport buttons, the title bar, the EQ sliders — and confirm each is
-correctly cropped and not offset by a pixel. Test against at least three skins of different
-vintages, including one that omits optional files.
+**Verify:** ✅ Done. `swift run SkinDump --scan Skins` loads **12 real skins from 1999–2005,
+0 failures**, including one archive with corrupt CRCs on four sheets. `swift run WinampCheck`
+passes 1072 checks, covering synthetic BMPs for every decoder path the corpus does not exercise
+(top-down, 8-bit indexed, RLE8, 32-bit zero-alpha).
 
 ---
 
@@ -329,6 +329,30 @@ while the app is in the background. Control Centre shows the current track.
 
 Append anything a future session would want to know: coordinates that turned out wrong, skins
 that exposed a decoder bug, AppKit behavior that surprised you.
+
+**Phase 1.** The atlas had a real bug, caught by comparing it against reality. Two
+`playpaus.bmp` sprites were listed 9px wide at x=36 and x=39 — overlapping each other and
+running 6px past the end of a sheet that *every* skin sampled ships at 42×9. At 3px each they
+tile the sheet exactly (36+3=39, 39+3=42). `WinampCheck` now asserts every sprite fits inside
+its sheet's nominal size, so this class of error cannot come back.
+
+**Phase 1.** What a dozen real skins actually contain: 188 of 208 bitmaps are 24-bit `BI_RGB`,
+19 are 32-bit, exactly one is 8-bit indexed. No RLE, no bitfields, no top-down, and every DIB
+header is the plain 40-byte `BITMAPINFOHEADER`. Those rarer paths are still implemented, and
+are covered by synthetic bitmaps in `WinampCheck` since the corpus cannot exercise them.
+
+**Phase 1.** 32-bit skin sheets store zero in the fourth byte. Honouring it renders the sheet
+invisible. Alpha is forced to 255 on every decode path — transparency comes from `region.txt`,
+never from pixels.
+
+**Phase 1.** One archive in twelve had CRC-32 mismatches on four sheets and still decoded
+perfectly. Treating a bad CRC as fatal would reject skins that Winamp itself renders, so it is
+a warning. Real skins are also routinely short: `eqmain.bmp` arrives at 275×163 or even
+275×118 instead of 275×315, `numbers.bmp` sometimes 95×14, and one skin omits it entirely.
+Crops clamp to the real image bounds, and per-sheet fallback covers the rest.
+
+**Phase 1.** `nums_ex.bmp` is present in only 4 of 12 skins, which is why most skins resolve
+180 of 192 sprites rather than all of them. That is correct, not a defect.
 
 **Phase 0.** No test target exists. `import XCTest` fails outright — XCTest ships with Xcode,
 not the Command Line Tools. The CLT do bundle `Testing.framework`, but it lives outside the SDK

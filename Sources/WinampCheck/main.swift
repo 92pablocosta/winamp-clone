@@ -6,5 +6,9 @@ import Foundation
 let check = CheckRunner()
 
 runSkinFileChecks(check)
+runAtlasChecks(check)
+runDecoderChecks(check)
+runConfigChecks(check)
+runSkinCorpusChecks(check)
 
 check.finish()

@@ -13,3 +13,6 @@ build/
 !Resources/BaseSkin/**
 
 .DS_Store
+
+# Downloaded skins for decoder testing (never committed)
+Skins/

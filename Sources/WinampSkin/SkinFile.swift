@@ -55,7 +55,9 @@ public enum SkinFile: String, CaseIterable, Sendable {
         case .volume: return (68, 433)
         case .balance: return (47, 433)
         case .monoster: return (56, 24)
-        case .playpaus: return (48, 9)
+        // 42, not 48: three 9px status indicators followed by two 3px work
+        // indicators. Confirmed against every skin sampled.
+        case .playpaus: return (42, 9)
         case .numbers: return (99, 13)
         case .numsEx: return (108, 13)
         case .text: return (155, 18)
