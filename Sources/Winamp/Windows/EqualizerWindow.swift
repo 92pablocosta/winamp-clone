@@ -6,6 +6,11 @@ import WinampSkin
 final class EqualizerWindow: SkinWindow {
     let equalizerView = EqualizerView()
 
+    override var persistenceKey: String { "equalizer" }
+    override var regionWindow: SkinRegion.Window? {
+        isShaded ? .equalizerWindowShade : .equalizer
+    }
+
     private let player: Player
 
     /// Raised when the window closes itself, so the main window's EQ toggle can
@@ -28,6 +33,8 @@ final class EqualizerWindow: SkinWindow {
             }
         }
 
+        WindowManager.shared.register(self)
+        refreshRegion()
         connect()
     }
 
@@ -74,7 +81,7 @@ final class EqualizerWindow: SkinWindow {
                 self.close()
                 self.onClosed?()
             case .shade:
-                break  // Windowshade arrives in Phase 9.
+                self.toggleShaded()
             default:
                 break
             }

@@ -75,11 +75,34 @@ final class PlaylistView: SpriteView {
 
     // MARK: - Drawing
 
+    private var isShaded: Bool { (window as? SkinWindow)?.isShaded ?? false }
+
     override func draw(_ dirtyRect: NSRect) {
+        if isShaded {
+            drawShaded()
+            return
+        }
         drawFrame()
         drawTracks()
         drawDropIndicator()
         drawStatus()
+    }
+
+    /// Windowshade: a left cap, a tiled middle, and a right cap carrying the
+    /// buttons.
+    private func drawShaded() {
+        let width = Int(contentSize.width)
+        let focused = window?.isKeyWindow ?? false
+        draw(.playlistShadeBackgroundLeft, at: 0, 0)
+        var x = 25
+        while x < width - 50 {
+            draw(.playlistShadeBackground, at: x, 0)
+            x += 25
+        }
+        draw(
+            focused ? .playlistShadeBackgroundRightSelected : .playlistShadeBackgroundRight,
+            at: width - 50, 0
+        )
     }
 
     private func drawFrame() {
@@ -268,7 +291,7 @@ final class PlaylistView: SpriteView {
         }
 
         if point.y < CGFloat(PlaylistLayout.titleHeight) {
-            window?.performDrag(with: event)
+            (window as? SkinWindow)?.beginManagedDrag(with: event)
             return
         }
 

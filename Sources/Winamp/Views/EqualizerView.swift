@@ -54,7 +54,17 @@ final class EqualizerView: SpriteView {
 
     private var pressed: Control?
 
+    private var isShaded: Bool { (window as? SkinWindow)?.isShaded ?? false }
+
     override func draw(_ dirtyRect: NSRect) {
+        clipToRegion()
+        if isShaded {
+            let focused = window?.isKeyWindow ?? false
+            draw(focused ? .eqShadeBackgroundSelected : .eqShadeBackground, at: 0, 0)
+            draw(.eqMaximizeButtonActive, at: 254, 3)
+            draw(.eqShadeCloseButton, at: 264, 3)
+            return
+        }
         draw(.eqWindowBackground, at: 0, 0)
 
         let focused = window?.isKeyWindow ?? false
@@ -173,7 +183,7 @@ final class EqualizerView: SpriteView {
     override func mouseDown(with event: NSEvent) {
         let point = skinPoint(for: event)
         if point.y < ClassicGeometry.titleBarHeight {
-            window?.performDrag(with: event)
+            (window as? SkinWindow)?.beginManagedDrag(with: event)
             return
         }
         guard let control = control(at: point) else { return }

@@ -14,6 +14,7 @@ enum SelfTest {
         playlistOrdering()
         playlistFiles()
         timeFormatting()
+        windowSnapping()
 
         if failures.isEmpty {
             print("selftest: PASS")
@@ -127,6 +128,47 @@ enum SelfTest {
             resolved.first?.path == directory.appendingPathComponent("sub/track.mp3").path,
             "relative entry resolved to \(resolved.first?.path ?? "nil")"
         )
+    }
+
+    // MARK: - Window snapping
+
+    private static func windowSnapping() {
+        let manager = WindowManager.shared
+
+        // A stationary window, far from any screen edge, to snap against.
+        let anchor = SkinWindow(unscaledContentSize: CGSize(width: 275, height: 116))
+        anchor.setFrameOrigin(NSPoint(x: 600, y: 500))
+        anchor.orderFront(nil)
+        manager.register(anchor)
+        defer {
+            manager.unregister(anchor)
+            anchor.orderOut(nil)
+        }
+
+        let size = CGSize(width: 275, height: 116)
+
+        // Six pixels below the anchor's bottom edge: inside the threshold, so
+        // it should land flush.
+        let near = NSRect(
+            origin: NSPoint(x: 600, y: anchor.frame.minY - size.height - 6), size: size
+        )
+        let snapped = manager.snap(near, excluding: [])
+        expect(
+            abs(snapped.maxY - anchor.frame.minY) < 0.5,
+            "did not snap flush below: gap \(anchor.frame.minY - snapped.maxY)"
+        )
+        expect(abs(snapped.minX - anchor.frame.minX) < 0.5, "did not align sides while stacking")
+
+        // Forty pixels away is outside the threshold and must be left alone.
+        let far = NSRect(
+            origin: NSPoint(x: 600, y: anchor.frame.minY - size.height - 40), size: size
+        )
+        let untouched = manager.snap(far, excluding: [])
+        expect(untouched.origin == far.origin, "snapped from too far away")
+
+        // A window in the drag group must not snap to itself.
+        let selfSnap = manager.snap(near, excluding: [anchor])
+        expect(selfSnap.origin == near.origin, "snapped to a window in its own group")
     }
 
     private static func timeFormatting() {

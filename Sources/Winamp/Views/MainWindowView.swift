@@ -77,6 +77,8 @@ final class MainWindowView: SpriteView {
         /// The five letters down the left edge: options, always on top, file
         /// info, double size, visualization.
         case clutterOptions, clutterAlwaysOnTop, clutterInfo, clutterDoubleSize, clutterVisualization
+        /// Title bar, right-hand side.
+        case minimize, shade, close
     }
 
     // MARK: - Visualizer
@@ -174,7 +176,14 @@ final class MainWindowView: SpriteView {
         }
     }
 
+    private var isShaded: Bool { (window as? SkinWindow)?.isShaded ?? false }
+
     override func draw(_ dirtyRect: NSRect) {
+        clipToRegion()
+        if isShaded {
+            drawShaded()
+            return
+        }
         drawBackground()
         drawTitleBar()
         drawTimeDisplay()
@@ -187,6 +196,23 @@ final class MainWindowView: SpriteView {
         drawTransport()
     }
 
+    /// Windowshade: the title bar alone, with the time still readable.
+    private func drawShaded() {
+        let focused = window?.isKeyWindow ?? false
+        draw(focused ? .mainShadeBackgroundSelected : .mainShadeBackground, at: 0, 0)
+        draw(focused ? .mainShadeButtonSelected : .mainShadeButton, at: 254, 3)
+        draw(.mainCloseButton, at: 264, 3)
+
+        // The elapsed time, in the bitmap font rather than the digit sheet:
+        // the digits are 13 tall and the whole window is 14.
+        let shown = state.showRemainingTime && state.duration > 0
+            ? state.duration - state.elapsed
+            : state.elapsed
+        let minutes = min(99, Int(max(0, shown)) / 60)
+        let seconds = Int(max(0, shown)) % 60
+        drawText(String(format: "%02d:%02d", minutes, seconds), at: 130, 4)
+    }
+
     // MARK: - Layers
 
     private func drawBackground() {
@@ -197,6 +223,10 @@ final class MainWindowView: SpriteView {
     private func drawTitleBar() {
         let focused = window?.isKeyWindow ?? false
         draw(focused ? .mainTitleBarSelected : .mainTitleBar, at: 0, 0)
+
+        draw(pressedControl == .minimize ? .mainMinimizeButtonDepressed : .mainMinimizeButton, at: 244, 3)
+        draw(pressedControl == .shade ? .mainShadeButtonDepressed : .mainShadeButton, at: 254, 3)
+        draw(pressedControl == .close ? .mainCloseButtonDepressed : .mainCloseButton, at: 264, 3)
     }
 
     private func drawTimeDisplay() {
@@ -397,6 +427,9 @@ final class MainWindowView: SpriteView {
         (.clutterInfo, CGRect(x: 10, y: 38, width: 8, height: 8)),
         (.clutterDoubleSize, CGRect(x: 10, y: 46, width: 8, height: 8)),
         (.clutterVisualization, CGRect(x: 10, y: 54, width: 8, height: 9)),
+        (.minimize, CGRect(x: 244, y: 3, width: 9, height: 9)),
+        (.shade, CGRect(x: 254, y: 3, width: 9, height: 9)),
+        (.close, CGRect(x: 264, y: 3, width: 9, height: 9)),
     ]
 
     private static let sliders: Set<Control> = [.volume, .balance, .position]
@@ -410,7 +443,7 @@ final class MainWindowView: SpriteView {
 
         // Only the title bar drags the window; everywhere else is a control.
         if point.y < ClassicGeometry.titleBarHeight {
-            window?.performDrag(with: event)
+            (window as? SkinWindow)?.beginManagedDrag(with: event)
             return
         }
 

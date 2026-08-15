@@ -22,7 +22,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             window.state = state
         }
 
-        positionForFirstLaunch(window)
+        if !WindowManager.shared.restorePosition(of: window) {
+            positionForFirstLaunch(window)
+        }
         window.makeKeyAndOrderFront(nil)
         mainWindow = window
 
@@ -175,6 +177,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         true
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        WindowManager.shared.savePositions()
     }
 
     /// Upper-left quadrant, roughly where Winamp used to land on a fresh

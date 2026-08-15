@@ -20,6 +20,29 @@ class SpriteView: NSView {
 
     override var isFlipped: Bool { true }
 
+    /// The skin's non-rectangular shape, in skin pixels, or nil for the usual
+    /// rectangle. Most skins ship no region.txt at all.
+    var regionPath: CGPath? {
+        didSet { needsDisplay = true }
+    }
+
+    /// Clips drawing to the region. Called at the top of `draw`.
+    func clipToRegion() {
+        guard let regionPath, let context = NSGraphicsContext.current?.cgContext else { return }
+        var transform = CGAffineTransform(scaleX: scale, y: scale)
+        guard let scaled = regionPath.copy(using: &transform) else { return }
+        context.addPath(scaled)
+        context.clip()
+    }
+
+    /// Clicks outside the shape belong to whatever is behind the window.
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        guard let regionPath else { return super.hitTest(point) }
+        let local = convert(point, from: superview)
+        let unscaled = CGPoint(x: local.x / scale, y: local.y / scale)
+        return regionPath.contains(unscaled) ? super.hitTest(point) : nil
+    }
+
     /// AppKit would otherwise redraw only the dirty rectangle, and these views
     /// are small enough that partial redraws buy nothing but bugs.
     override var wantsDefaultClipping: Bool { false }

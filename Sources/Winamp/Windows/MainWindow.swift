@@ -11,6 +11,9 @@ final class MainWindow: SkinWindow {
         set { playerView.state = newValue }
     }
 
+    override var persistenceKey: String { "main" }
+    override var regionWindow: SkinRegion.Window? { isShaded ? .windowShade : .normal }
+
     private let player: Player
 
     init(player: Player) {
@@ -39,9 +42,11 @@ final class MainWindow: SkinWindow {
         }
 
         SkinStore.shared.onChange = { [weak self] in
+            self?.refreshRegion()
             self?.playerView.needsDisplay = true
         }
 
+        WindowManager.shared.register(self)
         connectPlayer()
         applyRegion()
     }
@@ -88,8 +93,11 @@ final class MainWindow: SkinWindow {
             case .clutterDoubleSize: self.toggleDoubleSize()
             case .equalizer: self.toggleEqualizer()
             case .playlist: self.togglePlaylist()
+            case .minimize: self.miniaturize(nil)
+            case .shade: self.toggleShaded()
+            case .close: NSApp.terminate(nil)
             case .about, .clutterOptions, .clutterInfo:
-                break  // Phase 9 onwards.
+                break  // Phase 10 onwards.
             default: break
             }
         }
@@ -180,8 +188,8 @@ final class MainWindow: SkinWindow {
     }
 
     private func toggleDoubleSize() {
-        skinScale = skinScale == 1 ? 2 : 1
-        applyContentSize(ClassicGeometry.mainSize)
+        // Double size is a property of the whole player, not of one window.
+        WindowManager.shared.setScale(skinScale == 1 ? 2 : 1)
     }
 
     /// The marquee advances a pixel at a time. Winamp's cadence is slow enough
@@ -218,10 +226,6 @@ final class MainWindow: SkinWindow {
     /// Applies the skin's `region.txt` shape, when it has one. Most skins do
     /// not, in which case the window stays a plain rectangle.
     private func applyRegion() {
-        let polygons = SkinStore.shared.current.region.polygons(for: .normal)
-        guard !polygons.isEmpty else { return }
-        // Region support is finished in Phase 9 along with the rest of the
-        // window system; the shape is parsed and available here already.
-        _ = polygons
+        refreshRegion()
     }
 }

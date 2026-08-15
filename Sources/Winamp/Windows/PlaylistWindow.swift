@@ -7,6 +7,8 @@ import WinampSkin
 final class PlaylistWindow: SkinWindow {
     let listView = PlaylistView()
 
+    override var persistenceKey: String { "playlist" }
+
     private let player: Player
     var onClosed: (() -> Void)?
 
@@ -26,6 +28,7 @@ final class PlaylistWindow: SkinWindow {
             }
         }
 
+        WindowManager.shared.register(self)
         connect()
         refresh()
     }

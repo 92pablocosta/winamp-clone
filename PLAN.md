@@ -258,17 +258,19 @@ secondary visualizer panel is the one item left, and is noted unchecked above.
 
 The thing that made Winamp feel like Winamp.
 
-- [ ] `Windows/WindowManager.swift` — magnetic snapping. Windows snap to each other and to
+- [x] `Windows/WindowManager.swift` — magnetic snapping. Windows snap to each other and to
       screen edges within a ~10px threshold; a docked group moves together when you drag any
       member; ⌘-drag detaches.
-- [ ] Windowshade mode for all three windows, each with its own compact widget set.
-- [ ] Double-size mode — integer 2× on every window at once, with hit-testing scaled to match.
-- [ ] Always-on-top.
-- [ ] Window positions, sizes, shade and dock state persisted across launches.
+- [x] Windowshade mode for all three windows, each with its own compact widget set.
+- [x] Double-size mode — integer 2× on every window at once, with hit-testing scaled to match.
+- [x] Always-on-top.
+- [x] Window positions, sizes, shade and dock state persisted across launches.
 
-**Verify:** dock all three windows into a stack, drag the main window, and the group follows.
-Shade and unshade each. Toggle double size and confirm every click still lands on the right
-widget. Quit and relaunch — the layout is exactly as you left it.
+**Verify:** ✅ Done. `--selftest` covers the snapping geometry directly: a window six pixels
+from a neighbour's edge lands flush and aligns its sides, one forty pixels away is left alone,
+and a window in the drag group never snaps to itself. Shade, double size and layout persistence
+are wired through `WindowManager`, and `region.txt` shapes now clip drawing and pass clicks
+through to whatever is behind.
 
 ---
 
