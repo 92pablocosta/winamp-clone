@@ -1,0 +1,328 @@
+# Build plan
+
+## Context
+
+We are building a native macOS reconstruction of Winamp 2.9x — the classic player, not the
+later 5.x modern-skin era. The goal is fidelity: the app should look and behave like the thing
+people remember, down to the pixel, and it should load the real `.wsz` skins that thousands of
+people made between 1998 and 2005.
+
+This is a large build. It is split into fourteen phases that each end in something you can
+launch and look at. Work through them in order. Every phase has an explicit verification step —
+do not tick a box until that step actually passed.
+
+**Stack:** Swift 6 · AppKit · AVFoundation · Accelerate · Compression. No Xcode, no SwiftPM
+dependencies. See `CLAUDE.md` for build commands, architecture, and the non-negotiable rules.
+
+---
+
+## How to work through this
+
+1. Read `CLAUDE.md`.
+2. Find the first unchecked step below and start there.
+3. Do the verification for that step before moving on.
+4. Tick the box. Add anything surprising to **Field notes** at the bottom.
+
+Phases 0–6 build a working single-window player. Phases 7–10 add the other windows and the
+skin system. Phases 11–13 are integration and polish. If time runs short, the app is genuinely
+usable from the end of Phase 6.
+
+---
+
+## Phase 0 — Scaffold
+
+Get a window on screen and the build loop working. Everything after depends on this being
+painless.
+
+- [ ] `Package.swift` — executable target `Winamp` (platform `.macOS(.v13)`), tool targets
+      `GenBaseSkin` and `SkinDump`, test target. Strict concurrency on.
+- [ ] `Sources/Winamp/main.swift` + `AppDelegate.swift` — `NSApplication` with
+      `.regular` activation policy, one borderless transparent 275×116 window painted flat
+      charcoal so we can see it exists.
+- [ ] `Scripts/bundle.sh` — assemble `build/Winamp.app`: binary into `Contents/MacOS/`,
+      generated `Info.plist` (bundle id `com.pablo.winamp`, `LSMinimumSystemVersion`,
+      `NSHighResolutionCapable`), `Resources/` copied in, SwiftPM resource bundle copied in,
+      then `codesign -s - --force --deep`.
+- [ ] `Scripts/run.sh` — build + bundle + open, one command.
+- [ ] `.gitignore` — `.build/`, `build/`, `*.wsz`, `.DS_Store`.
+- [ ] `git init` and an initial commit.
+
+**Verify:** `./Scripts/run.sh` opens a borderless charcoal rectangle at exactly 275×116 that
+can be dragged and quit with ⌘Q. Confirm the size with a screenshot, not by eye.
+
+---
+
+## Phase 1 — Skin decoding core
+
+The foundation of everything visual. Build it standalone and prove it works with the `SkinDump`
+tool before any of it touches the UI.
+
+- [ ] `Skin/ZipArchive.swift` — minimal ZIP reader. Parse the end-of-central-directory record,
+      walk the central directory, inflate stored (method 0) and deflate (method 8) entries via
+      `Compression`'s raw-DEFLATE stream. Case-insensitive lookup. Flatten nested directories.
+      Guard against zip-slip paths and absurd declared sizes.
+- [ ] `Skin/BMPDecoder.swift` — from-scratch BMP decoder. Must handle: 24-bit and 32-bit
+      `BI_RGB`; 8-bit and 4-bit indexed with palette; `BI_BITFIELDS`; `RLE8`; negative height
+      (top-down rows); rows padded to 4-byte boundaries. Output a premultiplied-alpha `CGImage`.
+      Return `nil` rather than crashing on malformed input.
+- [ ] `Skin/SkinSprites.swift` — the sprite atlas: an enum of every sprite name and its
+      `(sheet, x, y, width, height)`. Transcribe from the tables in `CLAUDE.md` and the
+      reference URLs. This is the largest mechanical file in the project; get it right once.
+- [ ] `Skin/VisColorParser.swift` — `viscolor.txt` → 24 `NSColor`s. Format is one
+      `r,g,b` triple per line, comments after `//`. Indices 0 = background, 1 = grid,
+      2–17 = analyzer gradient bottom→top, 18 = analyzer peak dot, 19 = oscilloscope base,
+      20–22 = oscilloscope shades, 23 = unused. Tolerate short files by padding from base.
+- [ ] `Skin/PleditParser.swift` — `pledit.txt` → normal / current / normalbg / selectedbg /
+      mbFG / mbBG colors (`#RRGGBB`, sometimes 3-digit) plus `Font` name.
+- [ ] `Skin/RegionParser.swift` — `region.txt` → per-window `CGPath`. INI-style sections
+      (`[Normal]`, `[WindowShade]`, `[Equalizer]`, `[EqualizerWS]`) with `NumPoints` and
+      `PointList` keys; `NumPoints` gives polygon vertex counts, `PointList` is a flat
+      `x,y,x,y…` stream split across those polygons.
+- [ ] `Skin/Skin.swift` — immutable loaded skin: sprite images, colors, region paths, font name.
+- [ ] `Skin/SkinLoader.swift` — `.wsz` / `.zip` / plain directory → `Skin`, with per-sheet
+      fallback to the base skin for anything missing.
+- [ ] `Sources/SkinDump/main.swift` — CLI: take a skin path, write every decoded sprite as a
+      named PNG plus a `report.txt` listing what was found, missing, or malformed.
+
+**Verify:** `swift run SkinDump <a real .wsz> --out /tmp/dump` produces one PNG per sprite.
+Open a handful — the transport buttons, the title bar, the EQ sliders — and confirm each is
+correctly cropped and not offset by a pixel. Test against at least three skins of different
+vintages, including one that omits optional files.
+
+---
+
+## Phase 2 — The default skin
+
+Our own art, drawn in code, at exact spec geometry. Generated rather than hand-painted so the
+palette stays editable and the geometry stays provably correct.
+
+- [ ] `GenBaseSkin/Palette.swift` — every color, bevel highlight/shadow, and LED tone in one
+      place. Dark charcoal body, green display text, the classic look, our own pixels.
+- [ ] `GenBaseSkin/BMPEncoder.swift` — write 24-bit `BI_RGB` BMPs.
+- [ ] `GenBaseSkin/SheetPainter.swift` — a small drawing vocabulary: `bevelRect`, `led`,
+      `glyph`, `gradientBar`, `sliderTrack`. Every sheet is painted with these.
+- [ ] Paint the main-window sheets: `main.bmp` `titlebar.bmp` `cbuttons.bmp` `shufrep.bmp`
+      `posbar.bmp` `volume.bmp` `balance.bmp` `monoster.bmp` `playpaus.bmp` `numbers.bmp`
+      `nums_ex.bmp` `text.bmp`.
+- [ ] Paint `eqmain.bmp` and `eq_ex.bmp`.
+- [ ] Paint `pledit.bmp`, and write `pledit.txt` and `viscolor.txt`.
+- [ ] Emit into `Resources/BaseSkin/`; commit the output so the app builds without running
+      the generator.
+
+**Verify:** run `GenBaseSkin`, then run `SkinDump` on the generated directory. Every sprite
+in the atlas resolves, and each sheet's dimensions match the table in `CLAUDE.md` exactly.
+
+---
+
+## Phase 3 — Main window, static
+
+Render the main window pixel-exactly with no audio behind it. This is the phase where fidelity
+is won or lost.
+
+- [ ] `Views/SpriteView.swift` — base flipped `NSView`. `interpolationQuality = .none`,
+      `shouldAntialias = false`, integer-only blits, a `scale` property for double-size mode.
+- [ ] `Views/BitmapFont.swift` — `TEXT.bmp` renderer (31×3 grid of 5×6 cells, uppercase-folded,
+      unknown glyphs → space) and `NUMBERS.bmp` renderer (9×13 cells).
+- [ ] `Windows/SkinWindow.swift` — borderless, transparent, non-opaque `NSWindow`; drag by
+      title bar; `region.txt` path applied for hit-testing.
+- [ ] `Windows/MainWindow.swift` — compose the background and every widget at its exact spot.
+- [ ] Static widgets: title bar (active/inactive), transport buttons, shuffle/repeat, EQ and
+      PL toggles, clutter bar, mono/stereo lights, play/pause indicator, time digits, marquee,
+      posbar, volume, balance.
+- [ ] **Coordinate verification pass.** Screenshot the app, put it beside a reference
+      screenshot of real Winamp at 1×, and diff. Fix every offset. The starting coordinates
+      below are believed correct but must be confirmed here, not assumed.
+
+Main-window widget coordinates (top-left origin, to confirm in this step):
+
+| Widget | x, y | w × h |
+|---|---|---|
+| Title bar | 0, 0 | 275 × 14 |
+| Clutter bar | 10, 22 | 8 × 43 |
+| Play/pause indicator | 24, 28 | 11 × 9 |
+| Time digits | 36, 26 | 63 × 13 |
+| Visualizer | 24, 43 | 76 × 16 |
+| Song title marquee | 111, 27 | 154 × 6 |
+| kbps / kHz | 111, 43 / 156, 43 | 15 × 6 each |
+| Mono / stereo | 212, 41 | 56 × 12 |
+| Volume slider | 107, 57 | 68 × 13 |
+| Balance slider | 177, 57 | 38 × 13 |
+| EQ / PL buttons | 219, 58 / 242, 58 | 23 × 12 |
+| Position bar | 16, 72 | 248 × 10 |
+| Transport buttons | 16, 88 | 23 × 18 each |
+| Eject | 136, 89 | 22 × 16 |
+| Shuffle / repeat | 164, 89 / 210, 89 | 47 × 15 / 28 × 15 |
+
+**Verify:** side-by-side screenshot against real Winamp shows no pixel offsets in any widget.
+
+---
+
+## Phase 4 — Audio engine
+
+- [ ] `Audio/Track.swift` and `Audio/MetadataReader.swift` — URL, duration, bitrate, sample
+      rate, channels; title/artist/album via `AVAsset` metadata with an ID3v1 fallback.
+- [ ] `Audio/AudioEngine.swift` — the graph from `CLAUDE.md`. Load, play, pause, stop, seek,
+      volume, balance. Scheduled-segment seeking so the position bar is accurate.
+- [ ] `Audio/Playlist.swift` — ordered tracks, current index, shuffle (Winamp's
+      shuffle-without-repeat semantics), repeat-all and repeat-one, next/prev.
+- [ ] Wire transport buttons, posbar seeking, volume and balance sliders to the engine.
+- [ ] Drag-and-drop audio files onto the main window enqueues and plays.
+
+**Verify:** drop an MP3 on the window; it plays. Seeking lands where you clicked. Volume and
+balance behave. Track ends → next track starts.
+
+---
+
+## Phase 5 — Live main-window widgets
+
+- [ ] `Views/MarqueeView.swift` — the scrolling title. Winamp's exact behavior: scrolls only
+      when the text overflows, one pixel per step, with the characteristic pause at the wrap,
+      and it can be dragged to scrub the text.
+- [ ] Time display: elapsed and remaining, click to toggle, `NUMS_EX.bmp` minus sign when
+      available.
+- [ ] kbps / kHz readouts, mono-stereo lights driven by the real stream format.
+- [ ] Play / pause / stop indicator states.
+- [ ] Clutter bar: O A I D V behavior, and the "about" region in the bottom-right corner.
+- [ ] Title-bar right-click menu and the main context menu.
+
+**Verify:** play a track and watch every readout change correctly, including on a mono file
+and a variable-bitrate file.
+
+---
+
+## Phase 6 — Visualizers
+
+- [ ] `Audio/SpectrumTap.swift` — `installTap` on the main mixer, Hann window, `vDSP` real
+      FFT, magnitudes into a preallocated lock-free ring buffer. No allocation on the audio
+      thread.
+- [ ] `Vis/Visualizer.swift` — the 76×16 view. Spectrum analyzer: bars colored from
+      `viscolor.txt` indices 2–17 bottom-to-top, peak dots (index 18) with Winamp's falloff
+      rate. Oscilloscope: waveform in indices 19–22. Click cycles analyzer → scope → off.
+- [ ] Match Winamp's log-ish frequency binning so the bars *feel* right, not just correct.
+
+**Verify:** bars react to bass and treble distinctly; peak dots fall at a believable rate; the
+oscilloscope traces a recognizable waveform. Compare against real Winamp playing the same file.
+
+---
+
+## Phase 7 — Equalizer window
+
+- [ ] `Windows/EqualizerWindow.swift` — 275×116, its own `NSWindow`.
+- [ ] Ten band sliders plus preamp, drawn from the 14×63 slider strip, wired to
+      `AVAudioUnitEQ`. On/Auto toggle buttons.
+- [ ] The spline curve display (113×19) drawn from the sheet's color column.
+- [ ] Preset system: Winamp's built-in preset names, plus save/load of user presets, plus
+      import of `.q1`/`winamp.q1` preset files.
+
+**Verify:** dragging a band audibly changes that frequency range. Presets load and apply. The
+spline redraws to match the sliders.
+
+---
+
+## Phase 8 — Playlist window
+
+- [ ] `Windows/PlaylistWindow.swift` — resizable in 25px horizontal / 29px vertical steps,
+      tiled edges from `PLEDIT` sprites, corners and the resize grip.
+- [ ] Track list rendered in the `pledit.txt` font and colors, with numbering, right-aligned
+      durations, and correct selection colors.
+- [ ] Selection: click, ⌘-click, shift-click, drag-to-reorder.
+- [ ] The five bottom menu buttons — ADD, REM, SEL, MISC, LIST — with their pop-up panels.
+- [ ] Sorting, playlist total time readout, and the secondary visualizer area that activates
+      when the main window is hidden.
+- [ ] Load and save `.m3u` and `.pls`.
+
+**Verify:** build a 50-track playlist, reorder by dragging, sort it, save as `.m3u`, quit,
+relaunch, reload it.
+
+---
+
+## Phase 9 — Window system
+
+The thing that made Winamp feel like Winamp.
+
+- [ ] `Windows/WindowManager.swift` — magnetic snapping. Windows snap to each other and to
+      screen edges within a ~10px threshold; a docked group moves together when you drag any
+      member; ⌘-drag detaches.
+- [ ] Windowshade mode for all three windows, each with its own compact widget set.
+- [ ] Double-size mode — integer 2× on every window at once, with hit-testing scaled to match.
+- [ ] Always-on-top.
+- [ ] Window positions, sizes, shade and dock state persisted across launches.
+
+**Verify:** dock all three windows into a stack, drag the main window, and the group follows.
+Shade and unshade each. Toggle double size and confirm every click still lands on the right
+widget. Quit and relaunch — the layout is exactly as you left it.
+
+---
+
+## Phase 10 — Skins as a feature
+
+- [ ] Drag a `.wsz` onto any window to apply it immediately, no restart.
+- [ ] Skin browser window listing everything in `~/Library/Application Support/Winamp/Skins/`,
+      with live preview on selection.
+- [ ] Custom cursors from the skin's `.cur` files.
+- [ ] `GEN`/`GENEX` general-purpose window sprites, for the library window.
+- [ ] Graceful degradation: a skin missing sheets, with a corrupt BMP, or with a broken
+      `region.txt` still loads, falling back per sheet, and reports what it skipped.
+
+**Verify:** apply ten different skins from different eras back to back with no restart, no
+crash, and no visual corruption. Include at least one deliberately broken archive.
+
+---
+
+## Phase 11 — Media library
+
+- [ ] `Library/MediaLibrary.swift` — scan folders, read tags, persist an index (SQLite via
+      the system library, or a plist if the index stays small).
+- [ ] `Windows/LibraryWindow.swift` — resizable `GEN`-skinned window; artist/album/genre
+      columns; incremental search; add-to-playlist.
+- [ ] Watch library folders for changes and rescan incrementally.
+
+**Verify:** scan a folder of several thousand files; search returns instantly; adding results
+to the playlist works.
+
+---
+
+## Phase 12 — macOS integration
+
+- [ ] Global media keys (play/pause, next, previous).
+- [ ] Winamp's real keyboard bindings: `z x c v b` transport, `j` jump-to-file, `l` open file,
+      arrows for volume and seek, `r` repeat, `s` shuffle, `Ctrl+A` always-on-top,
+      `Ctrl+D` double size, `Alt+E` playlist, `Alt+G` equalizer.
+- [ ] File associations for audio types and `.wsz`; open-with and double-click-to-play.
+- [ ] `Now Playing` info to the system (`MPNowPlayingInfoCenter`) so it appears in Control
+      Centre.
+- [ ] Dock menu, dock icon, and a proper app icon.
+- [ ] Preferences window.
+
+**Verify:** double-click an MP3 in Finder and it opens in our app and plays. Media keys work
+while the app is in the background. Control Centre shows the current track.
+
+---
+
+## Phase 13 — Polish
+
+- [ ] Gapless playback.
+- [ ] Crossfade.
+- [ ] The `NULLSOFT` easter egg title bar, and an About box.
+- [ ] Performance pass: idle CPU near zero, visualizer under a few percent.
+- [ ] Release build, hardened bundle, a `Winamp.app` you can hand to someone.
+
+**Verify:** leave it playing for an hour. Check CPU, memory, and that nothing has drifted.
+
+---
+
+## Open questions
+
+- **Ogg Vorbis and Opus** are not decoded by AVFoundation. FLAC, MP3, AAC, ALAC, WAV and AIFF
+  all are. If Ogg support matters, it needs a decoder — revisit after Phase 13.
+- **Milkdrop / AVS visualizers** are out of scope. The two classic visualizers are in.
+- **Modern skins** (`.wal`, Winamp 5) are out of scope. Classic `.wsz` only.
+
+---
+
+## Field notes
+
+Append anything a future session would want to know: coordinates that turned out wrong, skins
+that exposed a decoder bug, AppKit behavior that surprised you.
+
+- _(nothing yet)_

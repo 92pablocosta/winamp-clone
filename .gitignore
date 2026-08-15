@@ -1,0 +1,15 @@
+# SwiftPM
+.build/
+.swiftpm/
+Package.resolved
+
+# Assembled app bundle
+build/
+
+# Skins are the user's own files and are never committed. The only skin art in
+# this repository is the one we generate ourselves, in Resources/BaseSkin.
+*.wsz
+*.wal
+!Resources/BaseSkin/**
+
+.DS_Store
