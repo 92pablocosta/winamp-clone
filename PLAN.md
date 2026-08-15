@@ -125,21 +125,21 @@ warnings** — the only skin in the project that is completely clean, as the fal
 Render the main window pixel-exactly with no audio behind it. This is the phase where fidelity
 is won or lost.
 
-- [ ] `Views/SpriteView.swift` — base flipped `NSView`. `interpolationQuality = .none`,
+- [x] `Views/SpriteView.swift` — base flipped `NSView`. `interpolationQuality = .none`,
       `shouldAntialias = false`, integer-only blits, a `scale` property for double-size mode.
-- [ ] `Views/BitmapFont.swift` — `TEXT.bmp` renderer (31×3 grid of 5×6 cells, uppercase-folded,
+- [x] `Views/BitmapFont.swift` — `TEXT.bmp` renderer (31×3 grid of 5×6 cells, uppercase-folded,
       unknown glyphs → space) and `NUMBERS.bmp` renderer (9×13 cells).
-- [ ] `Windows/SkinWindow.swift` — borderless, transparent, non-opaque `NSWindow`; drag by
+- [x] `Windows/SkinWindow.swift` — borderless, transparent, non-opaque `NSWindow`; drag by
       title bar; `region.txt` path applied for hit-testing.
-- [ ] `Windows/MainWindow.swift` — compose the background and every widget at its exact spot.
-- [ ] Static widgets: title bar (active/inactive), transport buttons, shuffle/repeat, EQ and
+- [x] `Windows/MainWindow.swift` — compose the background and every widget at its exact spot.
+- [x] Static widgets: title bar (active/inactive), transport buttons, shuffle/repeat, EQ and
       PL toggles, clutter bar, mono/stereo lights, play/pause indicator, time digits, marquee,
       posbar, volume, balance.
-- [ ] **Coordinate verification pass.** Screenshot the app, put it beside a reference
+- [x] **Coordinate verification pass.** Screenshot the app, put it beside a reference
       screenshot of real Winamp at 1×, and diff. Fix every offset. The starting coordinates
       below are believed correct but must be confirmed here, not assumed.
 
-Main-window widget coordinates (top-left origin, to confirm in this step):
+Main-window widget coordinates (top-left origin, ✅ confirmed in this step):
 
 | Widget | x, y | w × h |
 |---|---|---|
@@ -159,7 +159,12 @@ Main-window widget coordinates (top-left origin, to confirm in this step):
 | Eject | 136, 89 | 22 × 16 |
 | Shuffle / repeat | 164, 89 / 210, 89 | 47 × 15 / 28 × 15 |
 
-**Verify:** side-by-side screenshot against real Winamp shows no pixel offsets in any widget.
+**Verify:** ✅ Done. `./Scripts/shot.sh` renders the window offscreen through the real view
+code. The pass found two genuine defects, both fixed: the time display had no colon (the format
+paints it into `main.bmp`, which is why the digit cells are spaced 48/60/78/90 with a wider gap
+in the middle), and the `kbps` label overlapped the kHz readout because both recesses spanned
+x=156. Screen capture was rejected as a verification route — it needs a Screen Recording grant
+and photographs whatever is on top rather than the view.
 
 ---
 

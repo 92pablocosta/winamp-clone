@@ -28,6 +28,11 @@ enum Sheets {
 
         // Time display recess, around the digits at 36,26 by 63x13.
         Shapes.recess(&canvas, Rect(33, 23, 69, 19))
+        // The colon lives in the background, not in the digit sheet: that is
+        // why the four digit cells are spaced 48, 60, 78, 90 with a wider gap
+        // in the middle.
+        canvas.fill(Rect(72, 30, 2, 2), Palette.led)
+        canvas.fill(Rect(72, 35, 2, 2), Palette.led)
 
         // Visualizer recess, around 24,43 by 76x16.
         Shapes.recess(&canvas, Rect(22, 41, 80, 20))
@@ -35,11 +40,13 @@ enum Sheets {
         // Song title recess, around 111,27 by 154x6.
         Shapes.recess(&canvas, Rect(108, 23, 160, 12))
 
-        // Bitrate and sample rate readouts, at 111,43 and 156,43.
-        Shapes.recess(&canvas, Rect(108, 40, 52, 10))
-        Shapes.recess(&canvas, Rect(163, 40, 44, 10))
-        PixelFont.drawString("kbps", on: &canvas, at: (137, 42), color: Palette.ledDim, tracking: 0)
-        PixelFont.drawString("khz", on: &canvas, at: (188, 42), color: Palette.ledDim, tracking: 0)
+        // Bitrate and sample rate readouts, at 111,43 and 156,43. The two
+        // recesses have to split either side of 156, or the kbps label sits
+        // underneath the kHz value.
+        Shapes.recess(&canvas, Rect(108, 40, 45, 10))
+        Shapes.recess(&canvas, Rect(154, 40, 53, 10))
+        PixelFont.drawString("kbps", on: &canvas, at: (129, 42), color: Palette.ledDim, tracking: 0)
+        PixelFont.drawString("khz", on: &canvas, at: (176, 42), color: Palette.ledDim, tracking: 0)
 
         // Mono and stereo lamps sit at 212,41 and are drawn from monoster.bmp.
         Shapes.recess(&canvas, Rect(210, 39, 60, 16))
@@ -287,15 +294,16 @@ enum Sheets {
             let y = frame * 15
             canvas.fill(Rect(9, y, 38, 15), Palette.body)
             Shapes.recess(&canvas, Rect(11, y + 4, 34, 7))
-            // Frame 0 is hard left, 27 hard right, the middle frames centred.
+            // Frames are indexed by distance from centre, not by absolute
+            // position: frame 0 is centred and frame 27 is hard over. The sheet
+            // cannot know which way the balance is leaning, so the indicator
+            // grows symmetrically out of the middle.
             let centre = 28
-            let offset = Int((Double(frame) / 27.0 - 0.5) * 28.0)
-            let barStart = min(centre, centre + offset)
-            let barWidth = max(1, abs(offset))
-            for step in 0..<barWidth {
-                canvas.vLine(barStart + step - 14, y + 5, 5, Palette.eqLow)
+            let reach = Int(Double(frame) / 27.0 * 15.0)
+            if reach > 0 {
+                canvas.fill(Rect(centre - reach, y + 5, reach * 2, 5), Palette.eqLow)
             }
-            canvas.vLine(centre - 14, y + 4, 7, Palette.ledDim)
+            canvas.vLine(centre, y + 4, 7, Palette.ledDim)
         }
 
         thumbs(&canvas, y: 422)

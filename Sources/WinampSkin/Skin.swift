@@ -46,6 +46,14 @@ public struct Skin {
         sprites[sprite]
     }
 
+    /// An arbitrary rectangle out of a sheet, for the sprites that are really
+    /// film strips: the volume and balance sliders are 28 stacked frames, and
+    /// the equalizer band background is read at a different offset per position.
+    public func region(_ file: SkinFile, _ x: Int, _ y: Int, _ width: Int, _ height: Int) -> CGImage? {
+        guard let sheet = sheets[file] else { return nil }
+        return Skin.crop(sheet, to: SpriteRect(file, x, y, width, height))
+    }
+
     /// A glyph from the bitmap font in `text.bmp`.
     ///
     /// Unknown characters fall back to a space, which is what Winamp does
