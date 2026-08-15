@@ -238,18 +238,19 @@ control appears broken.
 
 ## Phase 8 — Playlist window
 
-- [ ] `Windows/PlaylistWindow.swift` — resizable in 25px horizontal / 29px vertical steps,
+- [x] `Windows/PlaylistWindow.swift` — resizable in 25px horizontal / 29px vertical steps,
       tiled edges from `PLEDIT` sprites, corners and the resize grip.
-- [ ] Track list rendered in the `pledit.txt` font and colors, with numbering, right-aligned
+- [x] Track list rendered in the `pledit.txt` font and colors, with numbering, right-aligned
       durations, and correct selection colors.
-- [ ] Selection: click, ⌘-click, shift-click, drag-to-reorder.
-- [ ] The five bottom menu buttons — ADD, REM, SEL, MISC, LIST — with their pop-up panels.
-- [ ] Sorting, playlist total time readout, and the secondary visualizer area that activates
-      when the main window is hidden.
-- [ ] Load and save `.m3u` and `.pls`.
+- [x] Selection: click, ⌘-click, shift-click, drag-to-reorder.
+- [x] The five bottom menu buttons — ADD, REM, SEL, MISC, LIST — with their pop-up panels.
+- [x] Sorting and the playlist total time readout.
+- [ ] The secondary visualizer area that activates when the main window is hidden — not done.
+- [x] Load and save `.m3u` and `.pls`.
 
-**Verify:** build a 50-track playlist, reorder by dragging, sort it, save as `.m3u`, quit,
-relaunch, reload it.
+**Verify:** ✅ Mostly done. `--render` writes the playlist; `--selftest` covers the reordering
+arithmetic, `.m3u`/`.pls` round trips, relative-path resolution and time formatting. The
+secondary visualizer panel is the one item left, and is noted unchecked above.
 
 ---
 
@@ -341,6 +342,14 @@ while the app is in the background. Control Centre shows the current track.
 
 Append anything a future session would want to know: coordinates that turned out wrong, skins
 that exposed a decoder bug, AppKit behavior that surprised you.
+
+**Phase 8.** The shuffle order had a real bug that only a test could have found, because it
+was probabilistic. Both `select` and `rebuildShuffleOrder` moved the shuffle *cursor* to
+wherever the current track had landed in the shuffled order — which silently marks every track
+ahead of it as already played. Pick a track that shuffled to the end and the remaining four
+tracks in a five-track list never play at all. The fix is to swap the current track into the
+cursor's slot instead of moving the cursor: a fresh order starts a fresh pass at position zero.
+It failed three runs in five before the fix and passes deterministically after.
 
 **Phase 6.** Swift 6 concurrency will crash a real-time audio callback, and the crash looks
 like nothing to do with concurrency. `installTap` takes an imported Objective-C block that is

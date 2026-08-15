@@ -98,6 +98,13 @@ final class Player {
         publish()
     }
 
+    /// Plays whatever the playlist currently points at, used when a track is
+    /// picked from the playlist window.
+    func playCurrent() {
+        guard let track = playlist.current else { return }
+        start(track)
+    }
+
     func pause() {
         if engine.isPlaying {
             engine.pause()

@@ -44,7 +44,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 path: (path as NSString).deletingPathExtension + "-eq.png"
             )
 
+            // And the playlist, with entries long enough to exercise the
+            // truncation and the right-aligned durations.
+            let playlist = PlaylistWindow(player: player)
+            playlist.listView.tracks = Self.sampleTracks()
+            playlist.listView.currentIndex = 1
+            playlist.listView.selection = [3]
+            renderView(
+                playlist.listView,
+                path: (path as NSString).deletingPathExtension + "-playlist.png"
+            )
+
             NSApp.terminate(nil)
+        }
+
+        if CommandLine.arguments.contains("--selftest") {
+            SelfTest.run()
         }
 
         if let path = Self.flagValue("--audiotest") {
@@ -97,6 +112,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 print("audiotest: FAIL — " + failures.joined(separator: "; "))
                 exit(1)
             }
+        }
+    }
+
+    /// Placeholder rows for the offscreen render: made-up names, long enough to
+    /// exercise truncation and the right-aligned duration column.
+    private static func sampleTracks() -> [Track] {
+        let rows: [(String, String, TimeInterval)] = [
+            ("Test Signal", "Sine Sweep", 218),
+            ("Test Signal", "Square Wave in A Minor", 194),
+            ("Reference Tones", "Pink Noise (Extended Calibration Mix)", 402),
+            ("Reference Tones", "Impulse", 97),
+            ("Bench Material", "Silence", 33),
+        ]
+        return rows.map { artist, title, duration in
+            Track(
+                url: URL(fileURLWithPath: "/dev/null/\(title).mp3"),
+                title: title, artist: artist, duration: duration,
+                sampleRate: 44100, channelCount: 2, bitrate: 192
+            )
         }
     }
 

@@ -72,6 +72,54 @@ class SpriteView: NSView {
         )
     }
 
+    // MARK: - System text
+
+    /// Draws text with a real font, scaled into skin pixels.
+    ///
+    /// Only the playlist needs this: it is the one part of a classic skin that
+    /// names a system font in `pledit.txt` instead of using the bitmap font.
+    /// `alignRight` right-aligns within `maxWidth`, which is how durations sit
+    /// in the track list.
+    func drawString(
+        _ text: String,
+        at x: Int, _ y: Int,
+        font: NSFont,
+        color: NSColor,
+        maxWidth: Int? = nil,
+        alignRight: Bool = false
+    ) {
+        guard !text.isEmpty else { return }
+        let attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: color]
+        let string = NSAttributedString(string: text, attributes: attributes)
+
+        var origin = CGPoint(x: CGFloat(x) * scale, y: CGFloat(y) * scale)
+        if let maxWidth {
+            let limit = CGFloat(maxWidth) * scale
+            if alignRight {
+                origin.x += max(0, limit - string.size().width)
+            } else if string.size().width > limit {
+                // Truncate rather than spill into the next column.
+                let truncated = NSMutableAttributedString(attributedString: string)
+                while truncated.length > 1, truncated.size().width > limit {
+                    truncated.deleteCharacters(in: NSRange(location: truncated.length - 1, length: 1))
+                }
+                truncated.draw(at: origin)
+                return
+            }
+        }
+        string.draw(at: origin)
+    }
+
+    /// The font a skin asks for, or a sensible monospace when the skin names
+    /// something that does not exist on this machine.
+    func playlistFont(size: CGFloat) -> NSFont {
+        let scaled = size * scale
+        if let name = skin.pleditColors.fontName, let font = NSFont(name: name, size: scaled) {
+            return font
+        }
+        return NSFont.monospacedSystemFont(ofSize: scaled, weight: .regular)
+    }
+
     // MARK: - Hit testing
 
     /// Converts a mouse event into skin pixels, so hit regions can be written

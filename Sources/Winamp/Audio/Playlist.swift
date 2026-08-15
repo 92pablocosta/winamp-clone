@@ -61,6 +61,36 @@ final class Playlist {
         shufflePosition = 0
     }
 
+    /// Replaces the order without interrupting playback: the playing track is
+    /// located again by identity, wherever it has moved to.
+    func reorder(_ newOrder: [Track], keepingCurrent playing: Track?) {
+        tracks = newOrder
+        currentIndex = playing.flatMap { track in tracks.firstIndex(where: { $0.id == track.id }) }
+        rebuildShuffleOrder()
+    }
+
+    /// Moves a set of rows so they land at `destination`, keeping their
+    /// relative order. The destination is expressed in the pre-move indexing,
+    /// which is what a drop between two rows gives you.
+    func move(_ indices: Set<Int>, to destination: Int) {
+        let moving = indices.sorted().compactMap { tracks.indices.contains($0) ? tracks[$0] : nil }
+        guard !moving.isEmpty else { return }
+
+        let playing = current
+        // How many of the moved rows were above the drop point: the insertion
+        // index shifts down by that many once they are lifted out.
+        let removedAbove = indices.filter { $0 < destination }.count
+        var remaining = tracks.enumerated()
+            .filter { !indices.contains($0.offset) }
+            .map(\.element)
+
+        let insertAt = max(0, min(remaining.count, destination - removedAbove))
+        remaining.insert(contentsOf: moving, at: insertAt)
+        tracks = remaining
+        currentIndex = playing.flatMap { track in tracks.firstIndex(where: { $0.id == track.id }) }
+        rebuildShuffleOrder()
+    }
+
     func update(_ track: Track) {
         guard let index = tracks.firstIndex(where: { $0.id == track.id }) else { return }
         tracks[index] = track
@@ -73,7 +103,12 @@ final class Playlist {
         guard tracks.indices.contains(index) else { return nil }
         currentIndex = index
         if shuffle, let position = shuffleOrder.firstIndex(of: index) {
-            shufflePosition = position
+            // Swap the chosen track into the current slot rather than moving
+            // the cursor to it. Moving the cursor would silently mark
+            // everything before it as already played, so picking a track that
+            // happened to sit late in the order would cut the shuffle pass
+            // short and strand the rest of the list.
+            shuffleOrder.swapAt(position, shufflePosition)
         }
         return tracks[index]
     }
@@ -131,11 +166,14 @@ final class Playlist {
             return
         }
         shuffleOrder = Array(tracks.indices).shuffled()
-        // Keep playing whatever is playing rather than jumping on reshuffle.
+        // A fresh order starts a fresh pass: the cursor goes to the front and
+        // whatever is playing is swapped into that first slot. Pointing the
+        // cursor at the current track instead would treat every track that
+        // happened to shuffle ahead of it as already played, so a five-track
+        // list could strand four of them.
+        shufflePosition = 0
         if let currentIndex, let position = shuffleOrder.firstIndex(of: currentIndex) {
-            shufflePosition = position
-        } else {
-            shufflePosition = 0
+            shuffleOrder.swapAt(0, position)
         }
     }
 }

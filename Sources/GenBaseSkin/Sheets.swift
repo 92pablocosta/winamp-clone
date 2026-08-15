@@ -627,6 +627,38 @@ enum Sheets {
             }
         }
 
+        // The five menu buttons are part of the window's bottom corners, not
+        // separate sprites: the bottom-left corner starts at (0,72) and the
+        // bottom-right at (126,72), and the buttons sit 20 rows into them.
+        for (x, label) in [(11, "add"), (40, "rem"), (69, "sel"), (98, "misc")] {
+            let button = Rect(x, 92, 22, 18)
+            Shapes.button(&canvas, button, pressed: false)
+            PixelFont.drawString(
+                label, on: &canvas, at: (button.x + 1, button.y + 6),
+                color: Palette.buttonGlyph, tracking: 0
+            )
+        }
+        let listButton = Rect(243, 92, 22, 18)
+        Shapes.button(&canvas, listButton, pressed: false)
+        PixelFont.drawString(
+            "list", on: &canvas, at: (listButton.x + 1, listButton.y + 6),
+            color: Palette.buttonGlyph, tracking: 0
+        )
+
+        // Close buttons, in the top-right corner of both title rows.
+        for cornerY in [0, 21] {
+            let close = Rect(167, cornerY + 3, 9, 9)
+            Shapes.button(&canvas, close, pressed: false)
+            canvas.hLine(close.x + 2, close.y + 4, 5, Palette.buttonGlyph)
+        }
+
+        // Resize grip, at the very corner of the bottom-right piece.
+        for step in 0..<5 {
+            let offset = step * 3
+            canvas.hLine(268 - offset, 104 + offset, 6, Palette.bodyLight)
+            canvas.hLine(268 - offset, 105 + offset, 6, Palette.bodyDark)
+        }
+
         // The vertical rules beside each menu.
         for (x, height) in [(48, 54), (100, 72), (150, 54), (200, 54), (250, 54)] {
             canvas.fill(Rect(x, 111, 3, height), Palette.body)

@@ -50,7 +50,10 @@ final class MainWindow: SkinWindow {
 
     private func connectPlayer() {
         player.onStateChange = { [weak self] state in
-            self?.playerView.state = state
+            guard let self else { return }
+            let trackChanged = self.playerView.state.title != state.title
+            self.playerView.state = state
+            if trackChanged { self.refreshPlaylist() }
         }
         playerView.state = player.state
 
@@ -84,8 +87,9 @@ final class MainWindow: SkinWindow {
             case .clutterAlwaysOnTop: self.toggleAlwaysOnTop()
             case .clutterDoubleSize: self.toggleDoubleSize()
             case .equalizer: self.toggleEqualizer()
-            case .playlist, .about, .clutterOptions, .clutterInfo:
-                break  // Phases 8 and 9.
+            case .playlist: self.togglePlaylist()
+            case .about, .clutterOptions, .clutterInfo:
+                break  // Phase 9 onwards.
             default: break
             }
         }
@@ -93,6 +97,34 @@ final class MainWindow: SkinWindow {
         playerView.analyzer = player.analyzer
         startMarquee()
         startVisualizer()
+    }
+
+    // MARK: - Playlist window
+
+    private var playlistWindow: PlaylistWindow?
+
+    private func togglePlaylist() {
+        if let window = playlistWindow, window.isVisible {
+            window.close()
+            playerView.state.playlistVisible = false
+            return
+        }
+
+        let window = playlistWindow ?? PlaylistWindow(player: player)
+        playlistWindow = window
+        window.onClosed = { [weak self] in self?.playerView.state.playlistVisible = false }
+        window.skinScale = skinScale
+        // Below the main window, or below the equalizer when that is open.
+        let anchor = (equalizerWindow?.isVisible == true) ? equalizerWindow!.frame : frame
+        window.setFrameOrigin(NSPoint(x: frame.minX, y: anchor.minY - window.frame.height))
+        window.refresh()
+        window.makeKeyAndOrderFront(nil)
+        playerView.state.playlistVisible = true
+    }
+
+    /// Keeps the playlist in step when the player changes track by itself.
+    private func refreshPlaylist() {
+        playlistWindow?.refresh()
     }
 
     // MARK: - Equalizer window
