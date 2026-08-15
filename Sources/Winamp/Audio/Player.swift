@@ -35,6 +35,9 @@ final class Player {
         engine.onPlaybackFinished = { [weak self] in
             self?.trackFinished()
         }
+        engine.onTrackTransition = { [weak self] in
+            self?.gaplessTransitionHappened()
+        }
         // The handler runs on a real-time audio thread. `SpectrumAnalyzer` is
         // built for exactly that: everything it touches is preallocated.
         engine.installVisualizerTap { [analyzer] buffer in
@@ -129,6 +132,7 @@ final class Player {
 
     func stop() {
         engine.stop()
+        queuedTrack = nil
         analyzer.clear()
         state.status = .stopped
         state.elapsed = 0
@@ -149,6 +153,37 @@ final class Player {
         start(track)
     }
 
+    /// Which track was handed to the engine to follow the current one. Kept so
+    /// a transition can point the playlist at what actually started playing,
+    /// rather than blindly advancing into whatever the list now holds.
+    private var queuedTrack: Track?
+
+    /// Queues the following track so it runs on with no gap. Silently does
+    /// nothing when the formats differ, which is when gapless is impossible
+    /// without interrupting playback.
+    private func prepareGaplessFollowUp() {
+        queuedTrack = nil
+        guard let next = playlist.peekNext() else { return }
+        if engine.prepareNext(next.url) { queuedTrack = next }
+    }
+
+    /// The engine ran straight on into the queued file. Catch the playlist and
+    /// the display up to it, then queue whatever follows.
+    private func gaplessTransitionHappened() {
+        guard
+            let queued = queuedTrack,
+            let index = playlist.tracks.firstIndex(where: { $0.id == queued.id })
+        else {
+            trackFinished()
+            return
+        }
+        playlist.select(index)
+        applyCurrentTrackInfo(queued)
+        state.status = .playing
+        publish()
+        prepareGaplessFollowUp()
+    }
+
     private func start(_ track: Track) {
         do {
             try engine.load(track.url)
@@ -156,6 +191,7 @@ final class Player {
             engine.play()
             state.status = .playing
             publish()
+            prepareGaplessFollowUp()
         } catch {
             // A file that will not open should not stall the playlist.
             FileHandle.standardError.write(
@@ -231,10 +267,27 @@ final class Player {
         tick = timer
     }
 
+    /// Last values actually shown, so the clock only publishes when the panel
+    /// would look different.
+    private var shownSecond = -1
+    private var shownThumbPixel = -1
+
     private func refreshPosition() {
         guard engine.duration > 0 else { return }
-        state.elapsed = engine.currentTime
-        state.position = state.elapsed / engine.duration
+        let elapsed = engine.currentTime
+        let position = elapsed / engine.duration
+
+        // The readout shows whole seconds and the thumb moves in whole pixels.
+        // Publishing ten times a second regardless invalidated the entire front
+        // panel for changes nobody could see.
+        let second = Int(state.showRemainingTime ? (engine.duration - elapsed) : elapsed)
+        let thumbPixel = Int(position * (MainLayout.positionBar.width - 29))
+        guard second != shownSecond || thumbPixel != shownThumbPixel else { return }
+        shownSecond = second
+        shownThumbPixel = thumbPixel
+
+        state.elapsed = elapsed
+        state.position = position
         publish()
     }
 

@@ -113,6 +113,20 @@ final class Playlist {
         return tracks[index]
     }
 
+    /// What `advance` would return, without moving the cursor. Used to queue the
+    /// next track for gapless playback while the current one is still playing.
+    func peekNext() -> Track? {
+        guard !tracks.isEmpty else { return nil }
+        if shuffle {
+            let next = shufflePosition + 1
+            if next < shuffleOrder.count { return tracks[shuffleOrder[next]] }
+            return repeats ? tracks[shuffleOrder.first ?? 0] : nil
+        }
+        let next = (currentIndex ?? -1) + 1
+        if next < tracks.count { return tracks[next] }
+        return repeats ? tracks.first : nil
+    }
+
     /// The next track, or nil at the end of the list when not repeating.
     @discardableResult
     func advance() -> Track? {

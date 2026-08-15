@@ -108,8 +108,7 @@ final class MainWindow: SkinWindow {
             case .close: NSApp.terminate(nil)
             case .clutterOptions: self.showOptionsMenu()
             case .clutterInfo: self.toggleLibrary()
-            case .about:
-                break  // Phase 13.
+            case .about: self.showAbout()
             default: break
             }
         }
@@ -141,9 +140,39 @@ final class MainWindow: SkinWindow {
             self?.showOptionsMenu(at: point)
         }
 
-        playerView.analyzer = player.analyzer
+        playerView.visualizerView.analyzer = player.analyzer
+        playerView.visualizerView.onClick = { [weak self] in self?.cycleVisualizer() }
         startMarquee()
         startVisualizer()
+    }
+
+    /// The about box.
+    ///
+    /// States plainly what this is. A faithful copy of a well-known interface
+    /// should not leave anyone guessing about who made it or where the artwork
+    /// came from.
+    private func showAbout() {
+        let text =
+            "An independent reconstruction of the classic Winamp interface, written from "
+            + "scratch in Swift with AppKit and AVFoundation.\n\n"
+            + "Not affiliated with or endorsed by Nullsoft or Radionomy. The default skin is "
+            + "original artwork, generated in code. Classic .wsz skins remain the property of "
+            + "the people who made them."
+
+        let credits = NSAttributedString(
+            string: text,
+            attributes: [
+                .font: NSFont.systemFont(ofSize: NSFont.smallSystemFontSize),
+                .foregroundColor: NSColor.secondaryLabelColor,
+            ]
+        )
+        NSApp.activate(ignoringOtherApps: true)
+        NSApp.orderFrontStandardAboutPanel(
+            options: [
+                NSApplication.AboutPanelOptionKey.applicationName: "Winamp for macOS",
+                NSApplication.AboutPanelOptionKey.credits: credits,
+            ]
+        )
     }
 
     private func nudge(seconds: TimeInterval) {
@@ -309,8 +338,7 @@ final class MainWindow: SkinWindow {
     }
 
     private func cycleVisualizer() {
-        playerView.visualizerMode = playerView.visualizerMode.next
-        playerView.needsDisplay = true
+        playerView.visualizerView.mode = playerView.visualizerView.mode.next
     }
 
     /// The visualizer redraws at about 20 frames a second, which is close to
@@ -318,7 +346,7 @@ final class MainWindow: SkinWindow {
     private func startVisualizer() {
         let timer = Timer(timeInterval: 1.0 / 20.0, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
-                self?.playerView.stepVisualizer()
+                self?.playerView.visualizerView.step()
             }
         }
         RunLoop.main.add(timer, forMode: .common)

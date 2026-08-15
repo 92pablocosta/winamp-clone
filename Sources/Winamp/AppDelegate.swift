@@ -99,6 +99,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let path = Self.flagValue("--audiotest") {
             runAudioSelfTest(path: path)
         }
+
+        // `--play <file>` starts a file and keeps running, for manual testing
+        // and for measuring what the player actually costs while working.
+        if let path = Self.flagValue("--play") {
+            player.open(urls: [URL(fileURLWithPath: path)], replacingPlaylist: true)
+        }
+
+        if let folder = Self.flagValue("--gaplesstest") {
+            runGaplessSelfTest(folder: folder)
+        }
     }
 
     /// `--audiotest <file>` plays a file for a moment and reports whether the
@@ -144,6 +154,64 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     exit(0)
                 }
                 print("audiotest: FAIL — " + failures.joined(separator: "; "))
+                exit(1)
+            }
+        }
+    }
+
+    /// `--gaplesstest <folder>` plays two short files back to back and checks
+    /// that the second one took over without the engine stopping, and that the
+    /// clock rebased onto it rather than continuing to climb.
+    private func runGaplessSelfTest(folder: String) {
+        let directory = URL(fileURLWithPath: folder)
+        let first = directory.appendingPathComponent("a.wav")
+        let second = directory.appendingPathComponent("b.wav")
+
+        let added = player.open(urls: [first, second], replacingPlaylist: true)
+        guard added == 2 else {
+            print("gaplesstest: FAIL — expected 2 tracks, got \(added)")
+            exit(1)
+        }
+
+        // Each file is 1.2s, so by 1.7s the second must be playing.
+        Timer.scheduledTimer(withTimeInterval: 1.7, repeats: false) { [player] _ in
+            MainActor.assumeIsolated {
+                var failures: [String] = []
+                let state = player.state
+                let index = player.playlist.currentIndex ?? -1
+
+                if state.status != .playing {
+                    failures.append("stopped instead of running on (status \(state.status))")
+                }
+                if index != 1 {
+                    failures.append("playlist is on track \(index + 1), expected 2")
+                }
+                if state.title != "b" {
+                    failures.append("display shows \(state.title), expected b")
+                }
+                // The clock must have rebased onto the new track, not kept
+                // climbing past the first one's length.
+                if state.elapsed > 1.0 {
+                    failures.append(
+                        String(format: "clock did not rebase (elapsed %.2fs)", state.elapsed)
+                    )
+                }
+                if state.elapsed <= 0.05 {
+                    failures.append(
+                        String(format: "clock did not advance on track 2 (%.2fs)", state.elapsed)
+                    )
+                }
+
+                if failures.isEmpty {
+                    print(
+                        String(
+                            format: "gaplesstest: PASS — on track 2 (%@) at %.2fs, never stopped",
+                            state.title, state.elapsed
+                        )
+                    )
+                    exit(0)
+                }
+                print("gaplesstest: FAIL — " + failures.joined(separator: "; "))
                 exit(1)
             }
         }

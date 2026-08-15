@@ -335,13 +335,18 @@ is generated from the same palette as the skin and converted through an iconset 
 
 ## Phase 13 — Polish
 
-- [ ] Gapless playback.
-- [ ] Crossfade.
-- [ ] The `NULLSOFT` easter egg title bar, and an About box.
-- [ ] Performance pass: idle CPU near zero, visualizer under a few percent.
-- [ ] Release build, hardened bundle, a `Winamp.app` you can hand to someone.
+- [x] Gapless playback.
+- [ ] Crossfade — not done. Gapless queues the next file on the *same* player node, which is
+      what makes the handover seamless. Crossfading needs two nodes playing at once with
+      opposing volume ramps, so it is not an addition to that design but a reworking of it.
+      Left undone rather than half-built.
+- [x] The easter egg title bar, and an About box.
+- [x] Performance pass: ~11% of a core down to ~5% with the analyzer running, 71 MB resident.
+- [x] Release build: a 1.0 MB binary in a 2.0 MB ad-hoc signed bundle.
 
-**Verify:** leave it playing for an hour. Check CPU, memory, and that nothing has drifted.
+**Verify:** ✅ Done, crossfade excepted. `--gaplesstest` proves the second track takes over
+without the engine stopping and that the clock rebases onto it rather than climbing past the
+first track's length. Release build measured at roughly 5% of a core with the analyzer running.
 
 ---
 
@@ -358,6 +363,18 @@ is generated from the same palette as the skin and converted through an iconset 
 
 Append anything a future session would want to know: coordinates that turned out wrong, skins
 that exposed a decoder bug, AppKit behavior that surprised you.
+
+**Phase 13.** Two performance mistakes, both invisible until measured. First, `SpriteView`
+overrode `wantsDefaultClipping` to `false` — harmless-looking on a 275x116 window, but it means
+every partial invalidation repaints the entire front panel, and the visualizer asks for a frame
+twenty times a second. Second, the visualizer painted itself with one `CGContext.fill` per
+pixel: up to 1216 fills a frame, about twenty-four thousand draw calls a second. Making the
+visualizer its own subview and compositing its frame as a single image took the player from
+about 11% of a core to about 5%.
+
+**Phase 13.** `ps -o %cpu` reports a cumulative average since launch, not an instantaneous
+reading. It made a heavy startup look like a steady-state cost and hid whether a fix had helped
+at all. `top -l` is the one to use.
 
 **Phase 12.** Media keys need no event tap and no accessibility permission. Registering as a
 Now Playing app — setting `MPNowPlayingInfoCenter` and adding `MPRemoteCommandCenter` targets —

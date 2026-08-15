@@ -147,6 +147,12 @@ window frames together, not by parenting views.
   fails outright. The Command Line Tools do include `Testing.framework`, but it sits outside
   the SDK search path, and once wired up with `-F` and two `-rpath`s it links, runs, and then
   discovers zero tests. Both paths were tried and abandoned. Use `WinampCheck`.
+- **Never turn off `wantsDefaultClipping`.** It looks free on a window this small. It is not:
+  it makes every partial invalidation repaint the whole front panel, and the visualizer asks
+  for a frame twenty times a second. Anything that redraws on a timer belongs in its own
+  subview, and should compose a frame and blit it once rather than filling pixel by pixel.
+- **Measure CPU with `top -l`, not `ps -o %cpu`.** The latter is a cumulative average since
+  launch, so it reports startup cost as though it were steady state.
 - **Measure windows only after they settle.** A window read immediately after `open` reports a
   scaled-down frame — a 275×116 window measures 271×114 mid-appearance. Take the reading a
   second time before believing it.

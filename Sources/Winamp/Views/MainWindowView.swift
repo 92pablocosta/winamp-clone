@@ -83,111 +83,30 @@ final class MainWindowView: SpriteView {
 
     // MARK: - Visualizer
 
-    enum VisualizerMode: CaseIterable {
-        case analyzer, oscilloscope, off
+    /// The visualizer is a subview, not something painted here: it redraws
+    /// twenty times a second, and as part of this view that repainted the whole
+    /// front panel each frame.
+    let visualizerView = VisualizerView()
 
-        var next: VisualizerMode {
-            let all = VisualizerMode.allCases
-            let index = all.firstIndex(of: self) ?? 0
-            return all[(index + 1) % all.count]
-        }
-    }
-
-    var visualizerMode: VisualizerMode = .analyzer
-    var analyzer: SpectrumAnalyzer?
-
-    private var bars = [Float](repeating: 0, count: SpectrumAnalyzer.barCount)
-    private var waveform = [Float](repeating: 0, count: SpectrumAnalyzer.barCount)
-    /// Peak markers, in bar units, with their own fall rate.
-    private var peaks = [Float](repeating: 0, count: SpectrumAnalyzer.barCount)
-
-    /// Pulls a fresh frame and redraws just the visualizer.
-    func stepVisualizer() {
-        guard visualizerMode != .off, let analyzer else { return }
-        analyzer.snapshot(into: &bars, waveform: &waveform)
-        for index in peaks.indices {
-            // The peak dot falls slowly and is pushed back up by any bar that
-            // reaches it.
-            peaks[index] = max(bars[index], peaks[index] - 0.015)
-        }
-        setNeedsDisplay(
-            NSRect(
-                x: MainLayout.visualizer.minX * scale,
-                y: MainLayout.visualizer.minY * scale,
-                width: MainLayout.visualizer.width * scale,
-                height: MainLayout.visualizer.height * scale
-            )
-        )
-    }
-
-    private func drawVisualizer() {
-        guard visualizerMode != .off else { return }
-
-        let frame = MainLayout.visualizer
-        let colors = skin.visColors
-        let height = Int(frame.height)
-        let originX = Int(frame.minX)
-        let originY = Int(frame.minY)
-
-        fill(frame, with: NSColor(colors.background))
-
-        switch visualizerMode {
-        case .analyzer:
-            let gradient = Array(colors.analyzerGradient)
-            for bar in 0..<min(SpectrumAnalyzer.barCount, Int(frame.width)) {
-                let magnitude = max(0, min(1, bars[bar]))
-                let lit = Int((magnitude * Float(height)).rounded())
-                for row in 0..<lit {
-                    // Gradient index runs bottom to top of the bar's full range.
-                    let shade = min(gradient.count - 1, row * gradient.count / height)
-                    fill(
-                        CGRect(x: originX + bar, y: originY + height - 1 - row, width: 1, height: 1),
-                        with: NSColor(gradient[shade])
-                    )
-                }
-                let peak = Int((max(0, min(1, peaks[bar])) * Float(height)).rounded())
-                if peak > 0 {
-                    fill(
-                        CGRect(x: originX + bar, y: originY + height - peak, width: 1, height: 1),
-                        with: NSColor(colors.analyzerPeak)
-                    )
-                }
-            }
-
-        case .oscilloscope:
-            let shades = Array(colors.oscilloscope)
-            let middle = Float(height) / 2
-            for column in 0..<min(SpectrumAnalyzer.barCount, Int(frame.width)) {
-                let sample = max(-1, min(1, waveform[column]))
-                let offset = sample * middle
-                let row = Int((middle - offset).rounded())
-                let clamped = max(0, min(height - 1, row))
-                // Brighter towards the centre line, the way the original traced.
-                let distance = abs(Double(clamped) - Double(middle)) / Double(middle)
-                let shade = shades[min(shades.count - 1, Int(distance * Double(shades.count)))]
-                fill(
-                    CGRect(x: originX + column, y: originY + clamped, width: 1, height: 1),
-                    with: NSColor(shade)
-                )
-            }
-
-        case .off:
-            break
-        }
+    private func layOutVisualizer() {
+        visualizerView.scale = scale
+        visualizerView.frame = viewRect(MainLayout.visualizer)
+        if visualizerView.superview !== self { addSubview(visualizerView) }
     }
 
     private var isShaded: Bool { (window as? SkinWindow)?.isShaded ?? false }
 
     override func draw(_ dirtyRect: NSRect) {
         clipToRegion()
+        visualizerView.isHidden = isShaded
         if isShaded {
             drawShaded()
             return
         }
+        layOutVisualizer()
         drawBackground()
         drawTitleBar()
         drawTimeDisplay()
-        drawVisualizer()
         drawTrackInfo()
         drawIndicators()
         drawSliders()
@@ -220,9 +139,26 @@ final class MainWindowView: SpriteView {
         draw(.mainClutterBarBackground, at: Int(MainLayout.clutterBar.x), Int(MainLayout.clutterBar.y))
     }
 
+    /// Every classic skin carries a second title bar that Winamp only ever
+    /// showed to people who typed the company's name at it. Ours does too.
+    var easterEgg = false { didSet { needsDisplay = true } }
+    private var typed = ""
+
+    private func noteTyped(_ character: Character) {
+        typed = String((typed + String(character)).suffix(16))
+        if typed.hasSuffix("nullsoft") {
+            easterEgg.toggle()
+            typed = ""
+        }
+    }
+
     private func drawTitleBar() {
         let focused = window?.isKeyWindow ?? false
-        draw(focused ? .mainTitleBarSelected : .mainTitleBar, at: 0, 0)
+        if easterEgg {
+            draw(focused ? .mainEasterEggTitleBarSelected : .mainEasterEggTitleBar, at: 0, 0)
+        } else {
+            draw(focused ? .mainTitleBarSelected : .mainTitleBar, at: 0, 0)
+        }
 
         draw(pressedControl == .minimize ? .mainMinimizeButtonDepressed : .mainMinimizeButton, at: 244, 3)
         draw(pressedControl == .shade ? .mainShadeButtonDepressed : .mainShadeButton, at: 254, 3)
@@ -509,6 +445,8 @@ final class MainWindowView: SpriteView {
         default: break
         }
 
+        if let first = characters.first, first.isLetter { noteTyped(first) }
+
         switch characters {
         case "z": onKeyCommand?(.previous)
         case "x": onKeyCommand?(.play)
@@ -629,7 +567,9 @@ final class MainWindowView: SpriteView {
     @discardableResult
     func stepMarquee() -> Bool {
         guard marqueeWidth > 0 else { return false }
+        // Bypass `state`'s observer, which would invalidate the whole view.
         state.titleOffset = (state.titleOffset + 1) % marqueeWidth
+        setNeedsDisplay(viewRect(MainLayout.songTitle))
         return true
     }
 
