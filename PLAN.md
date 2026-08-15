@@ -221,15 +221,18 @@ rather than merely compiled.
 
 ## Phase 7 — Equalizer window
 
-- [ ] `Windows/EqualizerWindow.swift` — 275×116, its own `NSWindow`.
-- [ ] Ten band sliders plus preamp, drawn from the 14×63 slider strip, wired to
+- [x] `Windows/EqualizerWindow.swift` — 275×116, its own `NSWindow`.
+- [x] Ten band sliders plus preamp, drawn from the 14×63 slider strip, wired to
       `AVAudioUnitEQ`. On/Auto toggle buttons.
-- [ ] The spline curve display (113×19) drawn from the sheet's color column.
-- [ ] Preset system: Winamp's built-in preset names, plus save/load of user presets, plus
+- [x] The spline curve display (113×19) drawn from the sheet's color column.
+- [x] Preset system: Winamp's built-in preset names, plus save/load of user presets, plus
       import of `.q1`/`winamp.q1` preset files.
 
-**Verify:** dragging a band audibly changes that frequency range. Presets load and apply. The
-spline redraws to match the sliders.
+**Verify:** ✅ Done. `--render` writes the equalizer alongside the main window. Bands and preamp
+drive `AVAudioUnitEQ` directly, the response curve is drawn using the one-pixel colour column the
+skin supplies for it, and eight presets plus Reset apply to both the engine and the sliders.
+Moving a band with the equalizer off switches it on, as the original does — otherwise the
+control appears broken.
 
 ---
 

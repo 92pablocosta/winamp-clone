@@ -402,10 +402,12 @@ enum Sheets {
             &canvas, Rect(0, 0, 275, 14),
             base: Palette.titleInactive, highlight: Palette.titleInactiveLight
         )
-        // Preamp and the ten bands.
-        Shapes.recess(&canvas, Rect(20, 24, 30, 68))
+        // Preamp and the ten bands. Each recess wraps its slider exactly: the
+        // sliders are 14x63 at y=38, so anything larger leaves bare backing
+        // showing beside the thumb.
+        Shapes.recess(&canvas, Rect(20, 37, 16, 65))
         for band in 0..<10 {
-            Shapes.recess(&canvas, Rect(78 + band * 18, 24, 14, 68))
+            Shapes.recess(&canvas, Rect(77 + band * 18, 37, 16, 65))
         }
         // The response graph.
         Shapes.recess(&canvas, Rect(86, 17, 113, 19))

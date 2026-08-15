@@ -83,8 +83,9 @@ final class MainWindow: SkinWindow {
             case .visualizer, .clutterVisualization: self.cycleVisualizer()
             case .clutterAlwaysOnTop: self.toggleAlwaysOnTop()
             case .clutterDoubleSize: self.toggleDoubleSize()
-            case .equalizer, .playlist, .about, .clutterOptions, .clutterInfo:
-                break  // Phases 7 through 9.
+            case .equalizer: self.toggleEqualizer()
+            case .playlist, .about, .clutterOptions, .clutterInfo:
+                break  // Phases 8 and 9.
             default: break
             }
         }
@@ -92,6 +93,33 @@ final class MainWindow: SkinWindow {
         playerView.analyzer = player.analyzer
         startMarquee()
         startVisualizer()
+    }
+
+    // MARK: - Equalizer window
+
+    private var equalizerWindow: EqualizerWindow?
+
+    private func toggleEqualizer() {
+        if let window = equalizerWindow, window.isVisible {
+            window.close()
+            setEqualizerVisible(false)
+            return
+        }
+
+        let window = equalizerWindow ?? EqualizerWindow(player: player)
+        equalizerWindow = window
+        window.onClosed = { [weak self] in self?.setEqualizerVisible(false) }
+        window.skinScale = skinScale
+        // Docked directly beneath the main window, where Winamp puts it.
+        window.setFrameOrigin(
+            NSPoint(x: frame.minX, y: frame.minY - window.frame.height)
+        )
+        window.makeKeyAndOrderFront(nil)
+        setEqualizerVisible(true)
+    }
+
+    private func setEqualizerVisible(_ visible: Bool) {
+        playerView.state.equalizerVisible = visible
     }
 
     private func cycleVisualizer() {

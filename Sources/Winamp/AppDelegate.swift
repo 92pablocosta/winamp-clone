@@ -32,6 +32,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // coordinate check actually wants to inspect.
         if let path = Self.renderPath() {
             renderToFile(window, path: path)
+
+            // The equalizer too, with the sliders in a shape that exercises the
+            // film strip and the response curve rather than a flat line.
+            let equalizer = EqualizerWindow(player: player)
+            equalizer.equalizerView.isEnabled = true
+            equalizer.equalizerView.preamp = 0.2
+            equalizer.equalizerView.gains = [0.6, 0.45, 0.1, -0.2, -0.35, -0.1, 0.25, 0.5, 0.6, 0.65]
+            renderView(
+                equalizer.equalizerView,
+                path: (path as NSString).deletingPathExtension + "-eq.png"
+            )
+
             NSApp.terminate(nil)
         }
 
@@ -105,7 +117,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func renderToFile(_ window: MainWindow, path: String) {
-        let view = window.playerView
+        renderView(window.playerView, path: path)
+    }
+
+    private func renderView(_ view: NSView, path: String) {
         view.layoutSubtreeIfNeeded()
         guard let representation = view.bitmapImageRepForCachingDisplay(in: view.bounds) else {
             FileHandle.standardError.write(Data("render: cannot allocate bitmap\n".utf8))
