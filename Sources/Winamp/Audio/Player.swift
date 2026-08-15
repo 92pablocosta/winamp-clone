@@ -15,7 +15,10 @@ final class Player {
     private var tick: Timer?
 
     /// Audio formats Core Audio can open. Ogg and Opus are not among them.
-    static let supportedExtensions: Set<String> = [
+    ///
+    /// Nonisolated because the library scanner reads it off the main actor, and
+    /// an immutable set has nothing to protect.
+    nonisolated static let supportedExtensions: Set<String> = [
         "mp3", "m4a", "aac", "aif", "aiff", "wav", "caf", "flac", "alac", "mp4", "m4b",
     ]
 

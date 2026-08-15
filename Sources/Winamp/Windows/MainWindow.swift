@@ -108,7 +108,8 @@ final class MainWindow: SkinWindow {
             case .shade: self.toggleShaded()
             case .close: NSApp.terminate(nil)
             case .clutterOptions: self.showOptionsMenu()
-            case .about, .clutterInfo:
+            case .clutterInfo: self.toggleLibrary()
+            case .about:
                 break  // Phase 13.
             default: break
             }
@@ -121,6 +122,27 @@ final class MainWindow: SkinWindow {
         playerView.analyzer = player.analyzer
         startMarquee()
         startVisualizer()
+    }
+
+    // MARK: - Library window
+
+    let library = MediaLibrary()
+    private var libraryWindow: LibraryWindow?
+
+    private func toggleLibrary() {
+        if let window = libraryWindow, window.isVisible {
+            window.close()
+            return
+        }
+        let window = libraryWindow ?? LibraryWindow(player: player, library: library)
+        libraryWindow = window
+        window.skinScale = skinScale
+        if !WindowManager.shared.restorePosition(of: window) {
+            window.setFrameOrigin(NSPoint(x: frame.maxX + 4, y: frame.minY))
+        }
+        window.refresh()
+        window.makeKeyAndOrderFront(nil)
+        window.makeFirstResponder(window.libraryView)
     }
 
     // MARK: - Options menu
@@ -164,6 +186,11 @@ final class MainWindow: SkinWindow {
         doubleSize.state = skinScale == 2 ? .on : .off
         menu.addItem(doubleSize)
 
+        let libraryItem = NSMenuItem(title: "Media Library", action: #selector(menuLibrary), keyEquivalent: "")
+        libraryItem.target = self
+        menu.addItem(libraryItem)
+        menu.addItem(.separator())
+
         let shade = NSMenuItem(title: "Windowshade", action: #selector(menuShade), keyEquivalent: "")
         shade.target = self
         shade.state = isShaded ? .on : .off
@@ -196,6 +223,7 @@ final class MainWindow: SkinWindow {
     @objc private func menuAlwaysOnTop() { toggleAlwaysOnTop() }
     @objc private func menuDoubleSize() { toggleDoubleSize() }
     @objc private func menuShade() { toggleShaded() }
+    @objc private func menuLibrary() { toggleLibrary() }
 
     // MARK: - Playlist window
 

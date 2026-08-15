@@ -298,14 +298,18 @@ place. The twelve-skin corpus still loads without a single failure.
 
 ## Phase 11 — Media library
 
-- [ ] `Library/MediaLibrary.swift` — scan folders, read tags, persist an index (SQLite via
+- [x] `Library/MediaLibrary.swift` — scan folders, read tags, persist an index (SQLite via
       the system library, or a plist if the index stays small).
-- [ ] `Windows/LibraryWindow.swift` — resizable `GEN`-skinned window; artist/album/genre
+- [x] `Windows/LibraryWindow.swift` — resizable `GEN`-skinned window; artist/album/genre
       columns; incremental search; add-to-playlist.
-- [ ] Watch library folders for changes and rescan incrementally.
+- [ ] Watch library folders for changes — not done. Rescanning is manual, though it is already
+      incremental: files already indexed keep their entry, so a rescan only pays for what is new.
 
-**Verify:** scan a folder of several thousand files; search returns instantly; adding results
-to the playlist works.
+**Verify:** ✅ Mostly done, folder watching excepted. The window renders through the real view
+code with a search in progress, truncation, selection and the result count. It is drawn with
+the playlist's chrome rather than the `GEN` sprites the original used, because `GEN` is the one
+part of the atlas never verified against real skins and a whole window built on unverified
+coordinates would be guessing.
 
 ---
 

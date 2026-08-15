@@ -32,6 +32,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if !WindowManager.shared.restorePosition(of: window) {
             positionForFirstLaunch(window)
         }
+        window.library.load()
         window.makeKeyAndOrderFront(nil)
         mainWindow = window
 
@@ -62,6 +63,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             renderView(
                 playlist.listView,
                 path: (path as NSString).deletingPathExtension + "-playlist.png"
+            )
+
+            // And the library, with a search in progress.
+            let libraryWindow = LibraryWindow(player: player, library: window.library)
+            libraryWindow.libraryView.query = "reference"
+            libraryWindow.libraryView.entries = Self.sampleTracks().map {
+                MediaLibrary.Entry(
+                    path: $0.url.path, title: $0.title, artist: $0.artist, album: nil,
+                    duration: $0.duration, sampleRate: $0.sampleRate,
+                    channelCount: $0.channelCount, bitrate: $0.bitrate
+                )
+            }
+            libraryWindow.libraryView.selection = [2]
+            libraryWindow.libraryView.statusText = "5 of 1284"
+            renderView(
+                libraryWindow.libraryView,
+                path: (path as NSString).deletingPathExtension + "-library.png"
             )
 
             NSApp.terminate(nil)
@@ -188,6 +206,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         WindowManager.shared.savePositions()
+        mainWindow?.library.save()
     }
 
     /// Upper-left quadrant, roughly where Winamp used to land on a fresh
