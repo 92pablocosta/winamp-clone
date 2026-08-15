@@ -10,7 +10,15 @@ final class Player {
     let analyzer = SpectrumAnalyzer()
 
     private(set) var state = PlayerDisplayState()
-    var onStateChange: ((PlayerDisplayState) -> Void)?
+
+    /// Several things watch the player — the window, the Now Playing panel —
+    /// so this is a list rather than a single closure.
+    private var observers: [(PlayerDisplayState) -> Void] = []
+
+    func observe(_ handler: @escaping (PlayerDisplayState) -> Void) {
+        observers.append(handler)
+        handler(state)
+    }
 
     private var tick: Timer?
 
@@ -231,6 +239,6 @@ final class Player {
     }
 
     private func publish() {
-        onStateChange?(state)
+        for observer in observers { observer(state) }
     }
 }

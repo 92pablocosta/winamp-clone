@@ -669,3 +669,57 @@ enum Sheets {
         return canvas
     }
 }
+
+extension Sheets {
+    /// The application icon. Our own art, in the same palette as the skin: a
+    /// player face with a lit display and a spectrum reading across it.
+    static func appIcon(size: Int = 1024) -> Canvas {
+        var canvas = Canvas(width: size, height: size, fill: Palette.body)
+        let unit = size / 32
+
+        // Rounded-ish body with a bevel, inset from the edges the way macOS
+        // icons sit inside their bounding square.
+        let body = Rect(unit * 2, unit * 3, size - unit * 4, size - unit * 6)
+        canvas.fill(Rect(0, 0, size, size), RGB(0, 0, 0))
+        canvas.verticalGradient(body, from: Palette.bodyLight, to: Palette.body)
+        for inset in 0..<(unit / 2) {
+            canvas.outline(body.inset(by: inset), Palette.bodyDark)
+        }
+
+        // Display panel.
+        let display = Rect(body.x + unit * 2, body.y + unit * 2, body.w - unit * 4, unit * 9)
+        canvas.fill(display, Palette.display)
+        for inset in 0..<max(1, unit / 4) {
+            canvas.outline(display.inset(by: inset), Palette.bodyDark)
+        }
+
+        // A spectrum reading across the display, tallest in the bass.
+        let bars = 14
+        let barWidth = display.w / (bars + 1)
+        for bar in 0..<bars {
+            let falloff = 1.0 - Double(bar) / Double(bars)
+            let height = Int(Double(display.h - unit) * (0.25 + 0.7 * falloff * falloff))
+            let x = display.x + barWidth / 2 + bar * barWidth
+            let top = display.maxY - unit / 2 - height
+            for row in 0..<height {
+                let t = Double(row) / Double(max(1, height))
+                canvas.hLine(
+                    x, top + row, barWidth - unit / 4,
+                    Palette.eqLow.mixed(with: Palette.eqMid, 1 - t)
+                )
+            }
+        }
+
+        // Transport row: a big play triangle flanked by skip bars.
+        let glyphY = display.maxY + unit * 3
+        let glyphSize = unit * 7
+        Shapes.triangleRight(
+            &canvas, x: size / 2 - glyphSize / 3, y: glyphY, size: glyphSize,
+            color: Palette.led
+        )
+        canvas.fill(Rect(size / 2 - glyphSize, glyphY + glyphSize / 3, unit, glyphSize / 3), Palette.buttonGlyph)
+        canvas.fill(Rect(size / 2 + glyphSize, glyphY + glyphSize / 3, unit, glyphSize / 3), Palette.buttonGlyph)
+
+        return canvas
+    }
+}

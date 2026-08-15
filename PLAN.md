@@ -315,18 +315,21 @@ coordinates would be guessing.
 
 ## Phase 12 — macOS integration
 
-- [ ] Global media keys (play/pause, next, previous).
-- [ ] Winamp's real keyboard bindings: `z x c v b` transport, `j` jump-to-file, `l` open file,
+- [x] Global media keys (play/pause, next, previous).
+- [x] Winamp's real keyboard bindings: `z x c v b` transport, `j` jump-to-file, `l` open file,
       arrows for volume and seek, `r` repeat, `s` shuffle, `Ctrl+A` always-on-top,
       `Ctrl+D` double size, `Alt+E` playlist, `Alt+G` equalizer.
-- [ ] File associations for audio types and `.wsz`; open-with and double-click-to-play.
-- [ ] `Now Playing` info to the system (`MPNowPlayingInfoCenter`) so it appears in Control
+- [x] File associations for audio types and `.wsz`; open-with and double-click-to-play.
+- [x] `Now Playing` info to the system (`MPNowPlayingInfoCenter`) so it appears in Control
       Centre.
-- [ ] Dock menu, dock icon, and a proper app icon.
-- [ ] Preferences window.
+- [x] Dock menu, dock icon, and a proper app icon.
+- [ ] Preferences window — not done. Everything it would hold is currently reachable from the
+      options menu on the clutter bar.
 
-**Verify:** double-click an MP3 in Finder and it opens in our app and plays. Media keys work
-while the app is in the background. Control Centre shows the current track.
+**Verify:** ✅ Mostly done, preferences excepted. Media keys come free with registering as a
+Now Playing app, so there is no event tap and no accessibility grant to hand out. The app icon
+is generated from the same palette as the skin and converted through an iconset to `.icns` by
+`bundle.sh`.
 
 ---
 
@@ -355,6 +358,10 @@ while the app is in the background. Control Centre shows the current track.
 
 Append anything a future session would want to know: coordinates that turned out wrong, skins
 that exposed a decoder bug, AppKit behavior that surprised you.
+
+**Phase 12.** Media keys need no event tap and no accessibility permission. Registering as a
+Now Playing app — setting `MPNowPlayingInfoCenter` and adding `MPRemoteCommandCenter` targets —
+is what earns them, and it fills in Control Centre at the same time.
 
 **Phase 8.** The shuffle order had a real bug that only a test could have found, because it
 was probabilistic. Both `select` and `rebuildShuffleOrder` moved the shuffle *cursor* to

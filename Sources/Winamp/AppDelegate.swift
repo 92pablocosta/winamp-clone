@@ -4,6 +4,7 @@ import AppKit
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var mainWindow: MainWindow?
     private let player = Player()
+    private var nowPlaying: NowPlaying?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // `--skin <path>` applies a skin before anything is built, so a render
@@ -33,6 +34,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             positionForFirstLaunch(window)
         }
         window.library.load()
+
+        // Registering as a Now Playing app is also what earns the media keys,
+        // so no event tap or accessibility grant is needed.
+        let nowPlaying = NowPlaying(player: player)
+        player.observe { state in nowPlaying.update(with: state) }
+        self.nowPlaying = nowPlaying
         window.makeKeyAndOrderFront(nil)
         mainWindow = window
 
@@ -203,6 +210,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         true
     }
+
+    /// Files opened from Finder, or dropped on the Dock icon.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        let skins = urls.filter { SkinLibrary.isSkin($0) }
+        if let skin = skins.last { SkinLibrary.apply(skin) }
+
+        let audio = urls.filter { !SkinLibrary.isSkin($0) }
+        if !audio.isEmpty {
+            player.open(urls: audio, replacingPlaylist: true)
+        }
+    }
+
+    func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
+        let menu = NSMenu()
+        for (title, action) in [
+            ("Play", #selector(dockPlay)), ("Pause", #selector(dockPause)),
+            ("Stop", #selector(dockStop)), ("Next", #selector(dockNext)),
+            ("Previous", #selector(dockPrevious)),
+        ] {
+            let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
+            item.target = self
+            menu.addItem(item)
+        }
+        return menu
+    }
+
+    @objc private func dockPlay() { player.play() }
+    @objc private func dockPause() { player.pause() }
+    @objc private func dockStop() { player.stop() }
+    @objc private func dockNext() { player.next() }
+    @objc private func dockPrevious() { player.previous() }
 
     func applicationWillTerminate(_ notification: Notification) {
         WindowManager.shared.savePositions()

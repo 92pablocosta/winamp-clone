@@ -460,6 +460,69 @@ final class MainWindowView: SpriteView {
         }
     }
 
+    // MARK: - Keyboard
+
+    /// Winamp's own bindings. The letter keys are the ones people's hands still
+    /// remember: z x c v b along the bottom row, left to right, exactly like a
+    /// tape deck's transport.
+    enum KeyCommand {
+        case previous, play, pause, stop, next
+        case openFile, jumpToFile
+        case toggleRepeat, toggleShuffle
+        case volumeUp, volumeDown, seekBack, seekForward
+        case toggleAlwaysOnTop, toggleDoubleSize, togglePlaylist, toggleEqualizer
+    }
+
+    var onKeyCommand: ((KeyCommand) -> Void)?
+
+    override var acceptsFirstResponder: Bool { true }
+
+    override func keyDown(with event: NSEvent) {
+        let characters = event.charactersIgnoringModifiers?.lowercased() ?? ""
+        let command = event.modifierFlags.contains(.command)
+        let option = event.modifierFlags.contains(.option)
+
+        if command {
+            switch characters {
+            case "a": onKeyCommand?(.toggleAlwaysOnTop); return
+            case "d": onKeyCommand?(.toggleDoubleSize); return
+            default: break
+            }
+        }
+        if option {
+            switch characters {
+            case "e": onKeyCommand?(.togglePlaylist); return
+            case "g": onKeyCommand?(.toggleEqualizer); return
+            default: break
+            }
+        }
+        guard !command, !option else {
+            super.keyDown(with: event)
+            return
+        }
+
+        switch event.keyCode {
+        case 126: onKeyCommand?(.volumeUp); return
+        case 125: onKeyCommand?(.volumeDown); return
+        case 123: onKeyCommand?(.seekBack); return
+        case 124: onKeyCommand?(.seekForward); return
+        default: break
+        }
+
+        switch characters {
+        case "z": onKeyCommand?(.previous)
+        case "x": onKeyCommand?(.play)
+        case "c": onKeyCommand?(.pause)
+        case "v": onKeyCommand?(.stop)
+        case "b": onKeyCommand?(.next)
+        case "l": onKeyCommand?(.openFile)
+        case "j": onKeyCommand?(.jumpToFile)
+        case "r": onKeyCommand?(.toggleRepeat)
+        case "s": onKeyCommand?(.toggleShuffle)
+        default: super.keyDown(with: event)
+        }
+    }
+
     override func rightMouseDown(with event: NSEvent) {
         onContextMenu?(skinPoint(for: event))
     }

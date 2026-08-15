@@ -41,6 +41,29 @@ if [[ -d "$ROOT/Resources" ]]; then
     cp -R "$ROOT/Resources/." "$APP/Contents/Resources/"
 fi
 
+# Application icon. Generated from the same palette as the skin, converted to
+# an iconset and then to .icns. Regenerated only when missing, since it takes a
+# second and never changes on its own.
+ICON_BMP="$ROOT/build/icon.bmp"
+ICNS="$ROOT/build/Winamp.icns"
+if [[ ! -f "$ICNS" ]]; then
+    if "$BUILD_DIR/GenBaseSkin" --icon "$ICON_BMP" >/dev/null 2>&1; then
+        ICONSET="$ROOT/build/Winamp.iconset"
+        rm -rf "$ICONSET"
+        mkdir -p "$ICONSET"
+        sips -s format png "$ICON_BMP" --out "$ICONSET/icon_512x512@2x.png" >/dev/null 2>&1
+        for size in 16 32 128 256 512; do
+            sips -z $size $size "$ICONSET/icon_512x512@2x.png" \
+                --out "$ICONSET/icon_${size}x${size}.png" >/dev/null 2>&1
+            sips -z $((size * 2)) $((size * 2)) "$ICONSET/icon_512x512@2x.png" \
+                --out "$ICONSET/icon_${size}x${size}@2x.png" >/dev/null 2>&1
+        done
+        iconutil -c icns "$ICONSET" -o "$ICNS" >/dev/null 2>&1 || true
+        rm -rf "$ICONSET"
+    fi
+fi
+[[ -f "$ICNS" ]] && cp "$ICNS" "$APP/Contents/Resources/Winamp.icns"
+
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -62,6 +85,41 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <string>$VERSION</string>
     <key>CFBundleVersion</key>
     <string>$VERSION</string>
+    <key>CFBundleIconFile</key>
+    <string>Winamp</string>
+    <key>CFBundleDocumentTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleTypeName</key>
+            <string>Audio File</string>
+            <key>CFBundleTypeRole</key>
+            <string>Viewer</string>
+            <key>LSHandlerRank</key>
+            <string>Alternate</string>
+            <key>LSItemContentTypes</key>
+            <array>
+                <string>public.mp3</string>
+                <string>public.mpeg-4-audio</string>
+                <string>public.aifc-audio</string>
+                <string>public.aiff-audio</string>
+                <string>com.microsoft.waveform-audio</string>
+                <string>org.xiph.flac</string>
+                <string>public.audio</string>
+            </array>
+        </dict>
+        <dict>
+            <key>CFBundleTypeName</key>
+            <string>Winamp Skin</string>
+            <key>CFBundleTypeRole</key>
+            <string>Viewer</string>
+            <key>LSHandlerRank</key>
+            <string>Owner</string>
+            <key>CFBundleTypeExtensions</key>
+            <array>
+                <string>wsz</string>
+            </array>
+        </dict>
+    </array>
     <key>LSApplicationCategoryType</key>
     <string>public.app-category.music</string>
     <key>LSMinimumSystemVersion</key>

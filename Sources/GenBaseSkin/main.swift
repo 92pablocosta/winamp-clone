@@ -15,9 +15,24 @@ while index < arguments.count {
     if arguments[index] == "--out", index + 1 < arguments.count {
         outputPath = arguments[index + 1]
         index += 2
+    } else if arguments[index] == "--icon", index + 1 < arguments.count {
+        index += 2
     } else {
         print("usage: GenBaseSkin [--out <directory>]")
         exit(2)
+    }
+}
+
+// `--icon <path>` writes just the application icon and exits.
+if let iconFlag = arguments.firstIndex(of: "--icon"), iconFlag + 1 < arguments.count {
+    let target = URL(fileURLWithPath: arguments[iconFlag + 1])
+    do {
+        try Sheets.appIcon().bmpData().write(to: target)
+        print("wrote icon to \(target.path)")
+        exit(0)
+    } catch {
+        print("error: cannot write icon: \(error)")
+        exit(1)
     }
 }
 

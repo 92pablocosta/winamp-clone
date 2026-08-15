@@ -58,13 +58,12 @@ final class MainWindow: SkinWindow {
     // MARK: - Wiring
 
     private func connectPlayer() {
-        player.onStateChange = { [weak self] state in
+        player.observe { [weak self] state in
             guard let self else { return }
             let trackChanged = self.playerView.state.title != state.title
             self.playerView.state = state
             if trackChanged { self.refreshPlaylist() }
         }
-        playerView.state = player.state
 
         playerView.onFilesDropped = { [weak self] urls in
             guard let self else { return }
@@ -115,6 +114,29 @@ final class MainWindow: SkinWindow {
             }
         }
 
+        playerView.onKeyCommand = { [weak self] command in
+            guard let self else { return }
+            switch command {
+            case .previous: self.player.previous()
+            case .play: self.player.play()
+            case .pause: self.player.pause()
+            case .stop: self.player.stop()
+            case .next: self.player.next()
+            case .openFile: self.openFiles()
+            case .jumpToFile: self.togglePlaylist()
+            case .toggleRepeat: self.player.toggleRepeat()
+            case .toggleShuffle: self.player.toggleShuffle()
+            case .volumeUp: self.player.setVolume(self.player.state.volume + 0.05)
+            case .volumeDown: self.player.setVolume(self.player.state.volume - 0.05)
+            case .seekBack: self.nudge(seconds: -5)
+            case .seekForward: self.nudge(seconds: 5)
+            case .toggleAlwaysOnTop: self.toggleAlwaysOnTop()
+            case .toggleDoubleSize: self.toggleDoubleSize()
+            case .togglePlaylist: self.togglePlaylist()
+            case .toggleEqualizer: self.toggleEqualizer()
+            }
+        }
+
         playerView.onContextMenu = { [weak self] point in
             self?.showOptionsMenu(at: point)
         }
@@ -122,6 +144,12 @@ final class MainWindow: SkinWindow {
         playerView.analyzer = player.analyzer
         startMarquee()
         startVisualizer()
+    }
+
+    private func nudge(seconds: TimeInterval) {
+        let duration = player.engine.duration
+        guard duration > 0 else { return }
+        player.seek(toFraction: (player.engine.currentTime + seconds) / duration)
     }
 
     // MARK: - Library window
