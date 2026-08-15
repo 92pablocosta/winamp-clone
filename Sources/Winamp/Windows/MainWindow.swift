@@ -41,9 +41,13 @@ final class MainWindow: SkinWindow {
             }
         }
 
-        SkinStore.shared.onChange = { [weak self] in
-            self?.refreshRegion()
-            self?.playerView.needsDisplay = true
+        center.addObserver(
+            forName: SkinStore.didChange, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.refreshRegion()
+                self?.playerView.needsDisplay = true
+            }
         }
 
         WindowManager.shared.register(self)
@@ -63,7 +67,14 @@ final class MainWindow: SkinWindow {
         playerView.state = player.state
 
         playerView.onFilesDropped = { [weak self] urls in
-            self?.player.open(urls: urls)
+            guard let self else { return }
+            // A dropped skin changes the skin; anything else is music.
+            let skins = urls.filter { SkinLibrary.isSkin($0) }
+            if let skin = skins.last {
+                SkinLibrary.apply(skin)
+            }
+            let audio = urls.filter { !SkinLibrary.isSkin($0) }
+            if !audio.isEmpty { self.player.open(urls: audio) }
         }
 
         playerView.onSliderChanged = { [weak self] control, value in
@@ -96,16 +107,95 @@ final class MainWindow: SkinWindow {
             case .minimize: self.miniaturize(nil)
             case .shade: self.toggleShaded()
             case .close: NSApp.terminate(nil)
-            case .about, .clutterOptions, .clutterInfo:
-                break  // Phase 10 onwards.
+            case .clutterOptions: self.showOptionsMenu()
+            case .about, .clutterInfo:
+                break  // Phase 13.
             default: break
             }
+        }
+
+        playerView.onContextMenu = { [weak self] point in
+            self?.showOptionsMenu(at: point)
         }
 
         playerView.analyzer = player.analyzer
         startMarquee()
         startVisualizer()
     }
+
+    // MARK: - Options menu
+
+    /// The options menu, reachable from the clutter bar and by right-clicking
+    /// the title bar.
+    func showOptionsMenu(at point: CGPoint? = nil) {
+        let menu = NSMenu()
+
+        let skins = NSMenu()
+        let base = NSMenuItem(title: "Default Skin", action: #selector(chooseBaseSkin), keyEquivalent: "")
+        base.target = self
+        skins.addItem(base)
+        let installed = SkinLibrary.available()
+        if !installed.isEmpty { skins.addItem(.separator()) }
+        for skin in installed {
+            let item = NSMenuItem(title: skin.name, action: #selector(chooseSkin(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = skin.url as NSURL
+            skins.addItem(item)
+        }
+        skins.addItem(.separator())
+        let reveal = NSMenuItem(
+            title: "Open Skins Folder", action: #selector(revealSkinsFolder), keyEquivalent: ""
+        )
+        reveal.target = self
+        skins.addItem(reveal)
+
+        let skinsItem = NSMenuItem(title: "Skins", action: nil, keyEquivalent: "")
+        skinsItem.submenu = skins
+        menu.addItem(skinsItem)
+        menu.addItem(.separator())
+
+        let onTop = NSMenuItem(title: "Always on Top", action: #selector(menuAlwaysOnTop), keyEquivalent: "")
+        onTop.target = self
+        onTop.state = level == .floating ? .on : .off
+        menu.addItem(onTop)
+
+        let doubleSize = NSMenuItem(title: "Double Size", action: #selector(menuDoubleSize), keyEquivalent: "")
+        doubleSize.target = self
+        doubleSize.state = skinScale == 2 ? .on : .off
+        menu.addItem(doubleSize)
+
+        let shade = NSMenuItem(title: "Windowshade", action: #selector(menuShade), keyEquivalent: "")
+        shade.target = self
+        shade.state = isShaded ? .on : .off
+        menu.addItem(shade)
+
+        menu.addItem(.separator())
+        let quit = NSMenuItem(title: "Quit Winamp", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
+        menu.addItem(quit)
+
+        let origin = point ?? CGPoint(x: MainLayout.clutterBar.x + 10, y: MainLayout.clutterBar.y)
+        menu.popUp(
+            positioning: nil,
+            at: NSPoint(x: origin.x * skinScale, y: origin.y * skinScale),
+            in: playerView
+        )
+    }
+
+    @objc private func chooseSkin(_ sender: NSMenuItem) {
+        guard let url = sender.representedObject as? NSURL else { return }
+        SkinLibrary.apply(url as URL)
+    }
+
+    @objc private func chooseBaseSkin() { SkinLibrary.useBaseSkin() }
+
+    @objc private func revealSkinsFolder() {
+        SkinLibrary.ensureDirectory()
+        NSWorkspace.shared.open(SkinLibrary.directory)
+    }
+
+    @objc private func menuAlwaysOnTop() { toggleAlwaysOnTop() }
+    @objc private func menuDoubleSize() { toggleDoubleSize() }
+    @objc private func menuShade() { toggleShaded() }
 
     // MARK: - Playlist window
 

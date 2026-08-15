@@ -460,6 +460,13 @@ final class MainWindowView: SpriteView {
         }
     }
 
+    override func rightMouseDown(with event: NSEvent) {
+        onContextMenu?(skinPoint(for: event))
+    }
+
+    /// The title bar's context menu.
+    var onContextMenu: ((CGPoint) -> Void)?
+
     override func mouseDragged(with event: NSEvent) {
         guard let control = pressedControl else { return }
         if Self.sliders.contains(control) {

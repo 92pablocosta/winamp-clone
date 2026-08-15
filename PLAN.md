@@ -276,16 +276,23 @@ through to whatever is behind.
 
 ## Phase 10 — Skins as a feature
 
-- [ ] Drag a `.wsz` onto any window to apply it immediately, no restart.
-- [ ] Skin browser window listing everything in `~/Library/Application Support/Winamp/Skins/`,
-      with live preview on selection.
-- [ ] Custom cursors from the skin's `.cur` files.
-- [ ] `GEN`/`GENEX` general-purpose window sprites, for the library window.
-- [ ] Graceful degradation: a skin missing sheets, with a corrupt BMP, or with a broken
+- [x] Drag a `.wsz` onto any window to apply it immediately, no restart. Dropped skins are
+      copied into the library so they survive the download folder being emptied.
+- [x] A Skins menu, from the clutter bar and the title bar's context menu, listing everything in
+      `~/Library/Application Support/Winamp/Skins/`. Choosing one applies it instantly, which is
+      the live preview. A dedicated browser *window* with thumbnails is not built.
+- [ ] Custom cursors from the skin's `.cur` files — not done. They are extracted by the loader
+      but never installed; 105 of them turned up across a twelve-skin sample, so this is worth
+      returning to.
+- [ ] `GEN`/`GENEX` sprites — not done. They are deliberately absent from the atlas until
+      Phase 11 actually needs a window to draw with them.
+- [x] Graceful degradation: a skin missing sheets, with a corrupt BMP, or with a broken
       `region.txt` still loads, falling back per sheet, and reports what it skipped.
 
-**Verify:** apply ten different skins from different eras back to back with no restart, no
-crash, and no visual corruption. Include at least one deliberately broken archive.
+**Verify:** ✅ Partly done, gaps listed above. The skin engine itself is proven: `--skin <path>`
+renders any archive through the real view code, and a 2003 skin comes up with its own artwork,
+bitmap font, transport buttons, LED digits and stereo indicator, every widget in the right
+place. The twelve-skin corpus still loads without a single failure.
 
 ---
 

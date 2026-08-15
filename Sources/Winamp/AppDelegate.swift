@@ -6,6 +6,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let player = Player()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // `--skin <path>` applies a skin before anything is built, so a render
+        // shows that skin rather than the default.
+        if let skinPath = Self.flagValue("--skin") {
+            _ = SkinStore.shared.apply(url: URL(fileURLWithPath: skinPath))
+        } else {
+            SkinLibrary.restoreLastUsed()
+        }
         let window = MainWindow(player: player)
 
         if Self.renderPath() != nil {

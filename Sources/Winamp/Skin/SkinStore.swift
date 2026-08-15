@@ -12,8 +12,10 @@ final class SkinStore {
     private(set) var current: Skin
     private(set) var base: Skin
 
-    /// Raised whenever the skin changes, so every window can redraw.
-    var onChange: (() -> Void)?
+    /// Posted whenever the skin changes. A notification rather than a single
+    /// closure because every window needs to hear it, not just whichever one
+    /// registered last.
+    static let didChange = Notification.Name("WinampSkinDidChange")
 
     private init() {
         let loaded = Self.loadBase()
@@ -28,7 +30,7 @@ final class SkinStore {
         do {
             let skin = try SkinLoader.load(url: url, fallback: base)
             current = skin
-            onChange?()
+            NotificationCenter.default.post(name: Self.didChange, object: nil)
             return .success(skin)
         } catch {
             return .failure(error)
@@ -37,7 +39,7 @@ final class SkinStore {
 
     func revertToBase() {
         current = base
-        onChange?()
+        NotificationCenter.default.post(name: Self.didChange, object: nil)
     }
 
     // MARK: - Locating the base skin
