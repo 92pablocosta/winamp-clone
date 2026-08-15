@@ -11,7 +11,10 @@ final class MainWindow: SkinWindow {
         set { playerView.state = newValue }
     }
 
-    init() {
+    private let player: Player
+
+    init(player: Player) {
+        self.player = player
         super.init(unscaledContentSize: ClassicGeometry.mainSize)
 
         // Dragging is restricted to the title bar, the way Winamp does it —
@@ -39,7 +42,62 @@ final class MainWindow: SkinWindow {
             self?.playerView.needsDisplay = true
         }
 
+        connectPlayer()
         applyRegion()
+    }
+
+    // MARK: - Wiring
+
+    private func connectPlayer() {
+        player.onStateChange = { [weak self] state in
+            self?.playerView.state = state
+        }
+        playerView.state = player.state
+
+        playerView.onFilesDropped = { [weak self] urls in
+            self?.player.open(urls: urls)
+        }
+
+        playerView.onSliderChanged = { [weak self] control, value in
+            guard let self else { return }
+            switch control {
+            case .volume: self.player.setVolume(value)
+            case .balance: self.player.setBalance(value)
+            case .position: self.player.seek(toFraction: value)
+            default: break
+            }
+        }
+
+        playerView.onControlActivated = { [weak self] control in
+            guard let self else { return }
+            switch control {
+            case .previous: self.player.previous()
+            case .play: self.player.play()
+            case .pause: self.player.pause()
+            case .stop: self.player.stop()
+            case .next: self.player.next()
+            case .eject: self.openFiles()
+            case .shuffle: self.player.toggleShuffle()
+            case .repeats: self.player.toggleRepeat()
+            case .timeDisplay: self.player.toggleTimeMode()
+            case .equalizer, .playlist, .visualizer, .about:
+                break  // Phases 6 through 9.
+            default: break
+            }
+        }
+    }
+
+    private func openFiles() {
+        let panel = NSOpenPanel()
+        panel.allowsMultipleSelection = true
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = true
+        panel.allowedContentTypes = [.audio]
+        panel.prompt = "Play"
+        panel.begin { [weak self] response in
+            guard response == .OK, let self, !panel.urls.isEmpty else { return }
+            self.player.open(urls: panel.urls, replacingPlaylist: true)
+        }
     }
 
     override var skinScale: CGFloat {

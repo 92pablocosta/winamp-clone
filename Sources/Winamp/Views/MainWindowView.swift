@@ -42,6 +42,30 @@ final class MainWindowView: SpriteView {
         didSet { needsDisplay = true }
     }
 
+    /// Audio files or folders were dropped on the window.
+    var onFilesDropped: (([URL]) -> Void)?
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        registerForDraggedTypes([.fileURL])
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("not used") }
+
+    override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation {
+        sender.draggingPasteboard.canReadObject(forClasses: [NSURL.self]) ? .copy : []
+    }
+
+    override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
+        guard
+            let urls = sender.draggingPasteboard.readObjects(forClasses: [NSURL.self]) as? [URL],
+            !urls.isEmpty
+        else { return false }
+        onFilesDropped?(urls)
+        return true
+    }
+
     /// Which control is currently held down, so it can be drawn depressed.
     var pressedControl: Control?
 
@@ -245,14 +269,111 @@ final class MainWindowView: SpriteView {
 
     // MARK: - Mouse
 
+    /// A button was clicked and released inside its own bounds.
+    var onControlActivated: ((Control) -> Void)?
+    /// A slider was dragged to a new value: 0...1 for volume and position,
+    /// -1...1 for balance.
+    var onSliderChanged: ((Control, Double) -> Void)?
+
+    /// Hit regions, in skin pixels. Order matters only where regions touch.
+    private static let regions: [(Control, CGRect)] = [
+        (.previous, CGRect(x: 16, y: 88, width: 23, height: 18)),
+        (.play, CGRect(x: 39, y: 88, width: 23, height: 18)),
+        (.pause, CGRect(x: 62, y: 88, width: 23, height: 18)),
+        (.stop, CGRect(x: 85, y: 88, width: 23, height: 18)),
+        (.next, CGRect(x: 108, y: 88, width: 23, height: 18)),
+        (.eject, CGRect(x: 136, y: 89, width: 22, height: 16)),
+        (.shuffle, CGRect(x: 164, y: 89, width: 47, height: 15)),
+        (.repeats, CGRect(x: 210, y: 89, width: 28, height: 15)),
+        (.equalizer, CGRect(x: 219, y: 58, width: 23, height: 12)),
+        (.playlist, CGRect(x: 242, y: 58, width: 23, height: 12)),
+        (.volume, MainLayout.volume),
+        (.balance, MainLayout.balance),
+        (.position, MainLayout.positionBar),
+        (.timeDisplay, CGRect(x: 36, y: 26, width: 63, height: 13)),
+        (.visualizer, MainLayout.visualizer),
+        (.about, MainLayout.aboutRegion),
+    ]
+
+    private static let sliders: Set<Control> = [.volume, .balance, .position]
+
+    private func control(at point: CGPoint) -> Control? {
+        Self.regions.first { $0.1.contains(point) }?.0
+    }
+
     override func mouseDown(with event: NSEvent) {
         let point = skinPoint(for: event)
+
         // Only the title bar drags the window; everywhere else is a control.
         if point.y < ClassicGeometry.titleBarHeight {
             window?.performDrag(with: event)
             return
         }
-        super.mouseDown(with: event)
+
+        guard let control = control(at: point) else {
+            super.mouseDown(with: event)
+            return
+        }
+
+        pressedControl = control
+        needsDisplay = true
+
+        if Self.sliders.contains(control) {
+            emitSliderValue(control, at: point)
+        }
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        guard let control = pressedControl else { return }
+        if Self.sliders.contains(control) {
+            emitSliderValue(control, at: skinPoint(for: event))
+        } else {
+            // A button only stays lit while the cursor is still over it.
+            let inside = Self.regions.first { $0.0 == control }?.1.contains(skinPoint(for: event)) ?? false
+            if !inside {
+                pressedControl = nil
+                needsDisplay = true
+            }
+        }
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        defer {
+            pressedControl = nil
+            needsDisplay = true
+        }
+        guard let control = pressedControl, !Self.sliders.contains(control) else { return }
+        guard Self.regions.first(where: { $0.0 == control })?.1.contains(skinPoint(for: event)) == true
+        else { return }
+        onControlActivated?(control)
+    }
+
+    private func emitSliderValue(_ control: Control, at point: CGPoint) {
+        guard let rect = Self.regions.first(where: { $0.0 == control })?.1 else { return }
+
+        switch control {
+        case .volume:
+            // The thumb is 14 wide, so the travel is shorter than the track.
+            let travel = max(1, rect.width - 14)
+            let value = (point.x - rect.minX - 7) / travel
+            onSliderChanged?(control, max(0, min(1, value)))
+
+        case .balance:
+            let travel = max(1, rect.width - 14)
+            var value = (point.x - rect.minX - 7) / travel * 2 - 1
+            // Winamp snaps to dead centre, which is otherwise impossible to hit.
+            if abs(value) < 0.08 { value = 0 }
+            onSliderChanged?(control, max(-1, min(1, value)))
+
+        case .position:
+            let travel = max(1, rect.width - CGFloat(MainLayout.positionThumbWidth))
+            let value = (point.x - rect.minX - CGFloat(MainLayout.positionThumbWidth) / 2) / travel
+            onSliderChanged?(control, max(0, min(1, value)))
+
+        default:
+            break
+        }
+        needsDisplay = true
     }
 
     // MARK: - Bitmap text

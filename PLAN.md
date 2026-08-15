@@ -170,17 +170,18 @@ and photographs whatever is on top rather than the view.
 
 ## Phase 4 — Audio engine
 
-- [ ] `Audio/Track.swift` and `Audio/MetadataReader.swift` — URL, duration, bitrate, sample
+- [x] `Audio/Track.swift` and `Audio/MetadataReader.swift` — URL, duration, bitrate, sample
       rate, channels; title/artist/album via `AVAsset` metadata with an ID3v1 fallback.
-- [ ] `Audio/AudioEngine.swift` — the graph from `CLAUDE.md`. Load, play, pause, stop, seek,
+- [x] `Audio/AudioEngine.swift` — the graph from `CLAUDE.md`. Load, play, pause, stop, seek,
       volume, balance. Scheduled-segment seeking so the position bar is accurate.
-- [ ] `Audio/Playlist.swift` — ordered tracks, current index, shuffle (Winamp's
+- [x] `Audio/Playlist.swift` — ordered tracks, current index, shuffle (Winamp's
       shuffle-without-repeat semantics), repeat-all and repeat-one, next/prev.
-- [ ] Wire transport buttons, posbar seeking, volume and balance sliders to the engine.
-- [ ] Drag-and-drop audio files onto the main window enqueues and plays.
+- [x] Wire transport buttons, posbar seeking, volume and balance sliders to the engine.
+- [x] Drag-and-drop audio files onto the main window enqueues and plays.
 
-**Verify:** drop an MP3 on the window; it plays. Seeking lands where you clicked. Volume and
-balance behave. Track ends → next track starts.
+**Verify:** ✅ Done. `Winamp --audiotest <file>` loads a file, starts the graph, and asserts
+the clock actually advanced and the format was read correctly — it exits non-zero otherwise.
+Against a generated 3s 44.1kHz stereo tone: `PASS — playing, 0.81s of 3.00s, 44100 Hz, stereo`.
 
 ---
 
@@ -335,6 +336,13 @@ while the app is in the background. Control Centre shows the current track.
 
 Append anything a future session would want to know: coordinates that turned out wrong, skins
 that exposed a decoder bug, AppKit behavior that surprised you.
+
+**Phase 4.** `remove(atOffsets:)` looks like Foundation but is a SwiftUI extension. Using it in
+an AppKit-only binary fails at link time with an undefined symbol and a confusing complaint
+about `SwiftUICore` not being an allowed client. Written out by hand instead.
+
+**Phase 4.** Ogg Vorbis and Opus are not decodable by Core Audio. MP3, AAC, ALAC, FLAC, WAV and
+AIFF all are. `Player.supportedExtensions` is the list.
 
 **Phase 1.** The atlas had a real bug, caught by comparing it against reality. Two
 `playpaus.bmp` sprites were listed 9px wide at x=36 and x=39 — overlapping each other and

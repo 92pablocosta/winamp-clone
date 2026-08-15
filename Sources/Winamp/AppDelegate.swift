@@ -3,21 +3,24 @@ import AppKit
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var mainWindow: MainWindow?
+    private let player = Player()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        let window = MainWindow()
+        let window = MainWindow(player: player)
 
-        // Phase 3 renders a static front panel. Phase 4 replaces these values
-        // with the audio engine's.
-        var state = PlayerDisplayState()
-        state.title = "winamp 0.1 - macos"
-        state.bitrate = 192
-        state.sampleRate = 44100
-        state.duration = 218
-        state.elapsed = 67
-        state.status = .playing
-        state.position = 67.0 / 218.0
-        window.state = state
+        if Self.renderPath() != nil {
+            // Offscreen rendering has no audio, so give the panel something to
+            // show. Every readout is exercised.
+            var state = player.state
+            state.title = "winamp 0.1 - macos"
+            state.bitrate = 192
+            state.sampleRate = 44100
+            state.duration = 218
+            state.elapsed = 67
+            state.status = .playing
+            state.position = 67.0 / 218.0
+            window.state = state
+        }
 
         positionForFirstLaunch(window)
         window.makeKeyAndOrderFront(nil)
@@ -31,6 +34,57 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             renderToFile(window, path: path)
             NSApp.terminate(nil)
         }
+
+        if let path = Self.flagValue("--audiotest") {
+            runAudioSelfTest(path: path)
+        }
+    }
+
+    /// `--audiotest <file>` plays a file for a moment and reports whether the
+    /// graph actually ran: loaded, started, and the clock advanced. Exits
+    /// non-zero on failure so it can be scripted.
+    private func runAudioSelfTest(path: String) {
+        let url = URL(fileURLWithPath: path)
+        let added = player.open(urls: [url], replacingPlaylist: true)
+        guard added > 0 else {
+            print("audiotest: FAIL — no track loaded from \(path)")
+            exit(1)
+        }
+
+        Timer.scheduledTimer(withTimeInterval: 0.9, repeats: false) { [player] _ in
+            MainActor.assumeIsolated {
+                let state = player.state
+                var failures: [String] = []
+
+                if state.status != .playing { failures.append("status is \(state.status), not playing") }
+                if state.duration <= 0 { failures.append("duration is \(state.duration)") }
+                if state.elapsed < 0.3 {
+                    failures.append("clock did not advance (elapsed \(state.elapsed))")
+                }
+                if state.sampleRate != 44100 { failures.append("sample rate \(state.sampleRate ?? -1)") }
+                if !state.isStereo { failures.append("not detected as stereo") }
+
+                if failures.isEmpty {
+                    print(
+                        String(
+                            format: "audiotest: PASS — %@ playing, %.2fs of %.2fs, %d Hz, stereo",
+                            state.title, state.elapsed, state.duration, state.sampleRate ?? 0
+                        )
+                    )
+                    exit(0)
+                }
+                print("audiotest: FAIL — " + failures.joined(separator: "; "))
+                exit(1)
+            }
+        }
+    }
+
+    private static func flagValue(_ flag: String) -> String? {
+        let arguments = CommandLine.arguments
+        guard let index = arguments.firstIndex(of: flag), index + 1 < arguments.count else {
+            return nil
+        }
+        return arguments[index + 1]
     }
 
     private static func renderPath() -> String? {
