@@ -190,8 +190,8 @@ for documenting the format so thoroughly; this is a separate Swift implementatio
 
 ## License
 
-Not chosen yet. Without one, default copyright applies and nobody else may reuse this — pick a
-license before inviting contributions.
+MIT — see [`LICENSE`](LICENSE). Covers this project's own code; does not extend to Nullsoft's
+trademark or to any third-party skin files, which remain their authors' work.
 
 ---
 
