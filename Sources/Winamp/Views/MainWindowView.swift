@@ -48,6 +48,11 @@ final class MainWindowView: SpriteView {
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
         registerForDraggedTypes([.fileURL])
+        // Added up front rather than on first draw: a subview that only joins
+        // the hierarchy during `draw` is missing from `cacheDisplay`, which is
+        // how the offscreen renders are taken.
+        addSubview(visualizerView)
+        layOutVisualizer()
     }
 
     @available(*, unavailable)
@@ -91,7 +96,6 @@ final class MainWindowView: SpriteView {
     private func layOutVisualizer() {
         visualizerView.scale = scale
         visualizerView.frame = viewRect(MainLayout.visualizer)
-        if visualizerView.superview !== self { addSubview(visualizerView) }
     }
 
     private var isShaded: Bool { (window as? SkinWindow)?.isShaded ?? false }

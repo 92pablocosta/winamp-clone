@@ -60,6 +60,24 @@ final class VisualizerView: SpriteView {
         pixels[offset + 3] = 255
     }
 
+    /// Fills the panel with a plausible spectrum, for offscreen renders that
+    /// have no audio behind them. Documentation screenshots go through the real
+    /// drawing code; only the numbers are stand-ins.
+    func loadSampleFrame() {
+        for index in bars.indices {
+            let t = Double(index) / Double(bars.count)
+            let envelope = pow(1 - t, 1.7)
+            let ripple = 0.55 + 0.45 * sin(Double(index) * 0.9)
+            bars[index] = Float(max(0.04, min(1, envelope * ripple * 1.25)))
+            peaks[index] = min(1, bars[index] + 0.12)
+        }
+        for index in waveform.indices {
+            let t = Double(index) / Double(waveform.count)
+            waveform[index] = Float(sin(t * .pi * 6) * (1 - t * 0.5) * 0.7)
+        }
+        needsDisplay = true
+    }
+
     override func draw(_ dirtyRect: NSRect) {
         let colors = skin.visColors
         let height = Int(panelSize.height)

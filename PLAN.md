@@ -364,6 +364,11 @@ first track's length. Release build measured at roughly 5% of a core with the an
 Append anything a future session would want to know: coordinates that turned out wrong, skins
 that exposed a decoder bug, AppKit behavior that surprised you.
 
+**Docs.** The snapping check was passing by luck. It excluded only its own anchor window, so
+once Phase 9 added layout persistence it started snapping to wherever the real player's windows
+had been restored to, and failed intermittently. A test that shares global state with the
+running app has to exclude all of it, not just the part it created.
+
 **Phase 13.** Two performance mistakes, both invisible until measured. First, `SpriteView`
 overrode `wantsDefaultClipping` to `false` — harmless-looking on a 275x116 window, but it means
 every partial invalidation repaints the entire front panel, and the visualizer asks for a frame

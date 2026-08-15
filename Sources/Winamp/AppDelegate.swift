@@ -28,6 +28,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             state.status = .playing
             state.position = 67.0 / 218.0
             window.state = state
+            window.playerView.visualizerView.loadSampleFrame()
         }
 
         if !WindowManager.shared.restorePosition(of: window) {

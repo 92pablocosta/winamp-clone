@@ -145,6 +145,10 @@ enum SelfTest {
             anchor.orderOut(nil)
         }
 
+        // Every other registered window is excluded throughout. Without this
+        // the test depends on wherever the real player's windows happen to have
+        // been restored to, which made it pass or fail by luck.
+        let others = manager.windows.filter { $0 !== anchor }
         let size = CGSize(width: 275, height: 116)
 
         // Six pixels below the anchor's bottom edge: inside the threshold, so
@@ -152,7 +156,7 @@ enum SelfTest {
         let near = NSRect(
             origin: NSPoint(x: 600, y: anchor.frame.minY - size.height - 6), size: size
         )
-        let snapped = manager.snap(near, excluding: [])
+        let snapped = manager.snap(near, excluding: others)
         expect(
             abs(snapped.maxY - anchor.frame.minY) < 0.5,
             "did not snap flush below: gap \(anchor.frame.minY - snapped.maxY)"
@@ -163,11 +167,11 @@ enum SelfTest {
         let far = NSRect(
             origin: NSPoint(x: 600, y: anchor.frame.minY - size.height - 40), size: size
         )
-        let untouched = manager.snap(far, excluding: [])
+        let untouched = manager.snap(far, excluding: others)
         expect(untouched.origin == far.origin, "snapped from too far away")
 
         // A window in the drag group must not snap to itself.
-        let selfSnap = manager.snap(near, excluding: [anchor])
+        let selfSnap = manager.snap(near, excluding: others + [anchor])
         expect(selfSnap.origin == near.origin, "snapped to a window in its own group")
     }
 
