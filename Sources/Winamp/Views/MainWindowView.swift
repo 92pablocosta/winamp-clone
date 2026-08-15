@@ -74,12 +74,111 @@ final class MainWindowView: SpriteView {
         case shuffle, repeats, equalizer, playlist
         case position, volume, balance
         case timeDisplay, visualizer, about
+        /// The five letters down the left edge: options, always on top, file
+        /// info, double size, visualization.
+        case clutterOptions, clutterAlwaysOnTop, clutterInfo, clutterDoubleSize, clutterVisualization
+    }
+
+    // MARK: - Visualizer
+
+    enum VisualizerMode: CaseIterable {
+        case analyzer, oscilloscope, off
+
+        var next: VisualizerMode {
+            let all = VisualizerMode.allCases
+            let index = all.firstIndex(of: self) ?? 0
+            return all[(index + 1) % all.count]
+        }
+    }
+
+    var visualizerMode: VisualizerMode = .analyzer
+    var analyzer: SpectrumAnalyzer?
+
+    private var bars = [Float](repeating: 0, count: SpectrumAnalyzer.barCount)
+    private var waveform = [Float](repeating: 0, count: SpectrumAnalyzer.barCount)
+    /// Peak markers, in bar units, with their own fall rate.
+    private var peaks = [Float](repeating: 0, count: SpectrumAnalyzer.barCount)
+
+    /// Pulls a fresh frame and redraws just the visualizer.
+    func stepVisualizer() {
+        guard visualizerMode != .off, let analyzer else { return }
+        analyzer.snapshot(into: &bars, waveform: &waveform)
+        for index in peaks.indices {
+            // The peak dot falls slowly and is pushed back up by any bar that
+            // reaches it.
+            peaks[index] = max(bars[index], peaks[index] - 0.015)
+        }
+        setNeedsDisplay(
+            NSRect(
+                x: MainLayout.visualizer.minX * scale,
+                y: MainLayout.visualizer.minY * scale,
+                width: MainLayout.visualizer.width * scale,
+                height: MainLayout.visualizer.height * scale
+            )
+        )
+    }
+
+    private func drawVisualizer() {
+        guard visualizerMode != .off else { return }
+
+        let frame = MainLayout.visualizer
+        let colors = skin.visColors
+        let height = Int(frame.height)
+        let originX = Int(frame.minX)
+        let originY = Int(frame.minY)
+
+        fill(frame, with: NSColor(colors.background))
+
+        switch visualizerMode {
+        case .analyzer:
+            let gradient = Array(colors.analyzerGradient)
+            for bar in 0..<min(SpectrumAnalyzer.barCount, Int(frame.width)) {
+                let magnitude = max(0, min(1, bars[bar]))
+                let lit = Int((magnitude * Float(height)).rounded())
+                for row in 0..<lit {
+                    // Gradient index runs bottom to top of the bar's full range.
+                    let shade = min(gradient.count - 1, row * gradient.count / height)
+                    fill(
+                        CGRect(x: originX + bar, y: originY + height - 1 - row, width: 1, height: 1),
+                        with: NSColor(gradient[shade])
+                    )
+                }
+                let peak = Int((max(0, min(1, peaks[bar])) * Float(height)).rounded())
+                if peak > 0 {
+                    fill(
+                        CGRect(x: originX + bar, y: originY + height - peak, width: 1, height: 1),
+                        with: NSColor(colors.analyzerPeak)
+                    )
+                }
+            }
+
+        case .oscilloscope:
+            let shades = Array(colors.oscilloscope)
+            let middle = Float(height) / 2
+            for column in 0..<min(SpectrumAnalyzer.barCount, Int(frame.width)) {
+                let sample = max(-1, min(1, waveform[column]))
+                let offset = sample * middle
+                let row = Int((middle - offset).rounded())
+                let clamped = max(0, min(height - 1, row))
+                // Brighter towards the centre line, the way the original traced.
+                let distance = abs(Double(clamped) - Double(middle)) / Double(middle)
+                let shade = shades[min(shades.count - 1, Int(distance * Double(shades.count)))]
+                fill(
+                    CGRect(x: originX + column, y: originY + clamped, width: 1, height: 1),
+                    with: NSColor(shade)
+                )
+            }
+
+        case .off:
+            break
+        }
     }
 
     override func draw(_ dirtyRect: NSRect) {
         drawBackground()
         drawTitleBar()
         drawTimeDisplay()
+        drawVisualizer()
         drawTrackInfo()
         drawIndicators()
         drawSliders()
@@ -132,7 +231,7 @@ final class MainWindowView: SpriteView {
     }
 
     private func drawTrackInfo() {
-        drawText(state.title, at: Int(MainLayout.songTitle.minX), Int(MainLayout.songTitle.minY))
+        drawMarquee(state.title, in: MainLayout.songTitle)
 
         if let bitrate {
             drawText(bitrate, at: Int(MainLayout.bitrate.x), Int(MainLayout.bitrate.y))
@@ -293,6 +392,11 @@ final class MainWindowView: SpriteView {
         (.timeDisplay, CGRect(x: 36, y: 26, width: 63, height: 13)),
         (.visualizer, MainLayout.visualizer),
         (.about, MainLayout.aboutRegion),
+        (.clutterOptions, CGRect(x: 10, y: 22, width: 8, height: 8)),
+        (.clutterAlwaysOnTop, CGRect(x: 10, y: 30, width: 8, height: 8)),
+        (.clutterInfo, CGRect(x: 10, y: 38, width: 8, height: 8)),
+        (.clutterDoubleSize, CGRect(x: 10, y: 46, width: 8, height: 8)),
+        (.clutterVisualization, CGRect(x: 10, y: 54, width: 8, height: 9)),
     ]
 
     private static let sliders: Set<Control> = [.volume, .balance, .position]
@@ -377,6 +481,54 @@ final class MainWindowView: SpriteView {
     }
 
     // MARK: - Bitmap text
+
+    /// The scrolling title.
+    ///
+    /// Winamp only scrolls when the text does not fit; a short title sits
+    /// still. When it does scroll, the text wraps around with a gap so it reads
+    /// as a loop rather than a jump.
+    private func drawMarquee(_ text: String, in rect: CGRect) {
+        let width = text.count * BitmapFontTable.cellWidth
+        let visible = Int(rect.width)
+
+        guard width > visible else {
+            marqueeWidth = 0
+            drawText(text, at: Int(rect.minX), Int(rect.minY), maxWidth: visible)
+            return
+        }
+
+        // The separator is part of the loop, so the wrap point is measured with
+        // it included.
+        let separator = "   ---   "
+        let loop = text + separator
+        marqueeWidth = loop.count * BitmapFontTable.cellWidth
+
+        guard let context = NSGraphicsContext.current?.cgContext else { return }
+        context.saveGState()
+        context.clip(
+            to: CGRect(
+                x: rect.minX * scale, y: rect.minY * scale,
+                width: rect.width * scale, height: rect.height * scale
+            )
+        )
+        // Two copies, so the tail of one runs into the head of the next.
+        let origin = Int(rect.minX) - state.titleOffset
+        drawText(loop, at: origin, Int(rect.minY))
+        drawText(loop, at: origin + marqueeWidth, Int(rect.minY))
+        context.restoreGState()
+    }
+
+    /// Width of one full loop of the marquee, or zero when it is not scrolling.
+    private(set) var marqueeWidth = 0
+
+    /// Advances the marquee by a pixel. Returns false when there is nothing to
+    /// scroll, so the caller can skip redrawing.
+    @discardableResult
+    func stepMarquee() -> Bool {
+        guard marqueeWidth > 0 else { return false }
+        state.titleOffset = (state.titleOffset + 1) % marqueeWidth
+        return true
+    }
 
     /// Draws a string in the skin's bitmap font. Cells are five pixels wide and
     /// butt straight up against each other; there is no tracking.

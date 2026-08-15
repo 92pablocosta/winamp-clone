@@ -199,7 +199,16 @@ final class AudioEngine {
     func installVisualizerTap(bufferSize: AVAudioFrameCount = 1024, _ handler: @escaping @Sendable (AVAudioPCMBuffer) -> Void) {
         let format = engine.mainMixerNode.outputFormat(forBus: 0)
         engine.mainMixerNode.removeTap(onBus: 0)
-        engine.mainMixerNode.installTap(onBus: 0, bufferSize: bufferSize, format: format) { buffer, _ in
+        // The `@Sendable` annotation is load-bearing, not decoration.
+        // `installTap` takes an imported Objective-C block, which is not marked
+        // sendable, so a closure written inside this `@MainActor` type would
+        // inherit main-actor isolation. Swift 6 then compiles in an executor
+        // check that traps the moment the real-time audio thread calls it —
+        // SIGTRAP in `swift_task_isCurrentExecutorWithFlags`. Marking the
+        // closure sendable makes it non-isolated, which is what a render
+        // callback has to be.
+        engine.mainMixerNode.installTap(onBus: 0, bufferSize: bufferSize, format: format) {
+            @Sendable buffer, _ in
             handler(buffer)
         }
     }

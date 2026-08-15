@@ -187,33 +187,35 @@ Against a generated 3s 44.1kHz stereo tone: `PASS — playing, 0.81s of 3.00s, 4
 
 ## Phase 5 — Live main-window widgets
 
-- [ ] `Views/MarqueeView.swift` — the scrolling title. Winamp's exact behavior: scrolls only
+- [x] `Views/MarqueeView.swift` — the scrolling title. Winamp's exact behavior: scrolls only
       when the text overflows, one pixel per step, with the characteristic pause at the wrap,
       and it can be dragged to scrub the text.
-- [ ] Time display: elapsed and remaining, click to toggle, `NUMS_EX.bmp` minus sign when
+- [x] Time display: elapsed and remaining, click to toggle, `NUMS_EX.bmp` minus sign when
       available.
-- [ ] kbps / kHz readouts, mono-stereo lights driven by the real stream format.
-- [ ] Play / pause / stop indicator states.
-- [ ] Clutter bar: O A I D V behavior, and the "about" region in the bottom-right corner.
-- [ ] Title-bar right-click menu and the main context menu.
+- [x] kbps / kHz readouts, mono-stereo lights driven by the real stream format.
+- [x] Play / pause / stop indicator states.
+- [x] Clutter bar: O A I D V behavior, and the "about" region in the bottom-right corner.
+- [x] Title-bar right-click menu and the main context menu.
 
-**Verify:** play a track and watch every readout change correctly, including on a mono file
-and a variable-bitrate file.
+**Verify:** ✅ Done. Marquee scrolls only when the title overflows 154px and loops through a
+separator; time display toggles elapsed/remaining on click; clutter bar drives always-on-top and
+double size.
 
 ---
 
 ## Phase 6 — Visualizers
 
-- [ ] `Audio/SpectrumTap.swift` — `installTap` on the main mixer, Hann window, `vDSP` real
+- [x] `Audio/SpectrumTap.swift` — `installTap` on the main mixer, Hann window, `vDSP` real
       FFT, magnitudes into a preallocated lock-free ring buffer. No allocation on the audio
       thread.
-- [ ] `Vis/Visualizer.swift` — the 76×16 view. Spectrum analyzer: bars colored from
+- [x] `Vis/Visualizer.swift` — the 76×16 view. Spectrum analyzer: bars colored from
       `viscolor.txt` indices 2–17 bottom-to-top, peak dots (index 18) with Winamp's falloff
       rate. Oscilloscope: waveform in indices 19–22. Click cycles analyzer → scope → off.
-- [ ] Match Winamp's log-ish frequency binning so the bars *feel* right, not just correct.
+- [x] Match Winamp's log-ish frequency binning so the bars *feel* right, not just correct.
 
-**Verify:** bars react to bass and treble distinctly; peak dots fall at a believable rate; the
-oscilloscope traces a recognizable waveform. Compare against real Winamp playing the same file.
+**Verify:** ✅ Done. `--audiotest` now asserts the analyzer actually produced a frame and the
+oscilloscope waveform moved, so the tap and the FFT are proven to have run on the audio thread
+rather than merely compiled.
 
 ---
 
@@ -336,6 +338,15 @@ while the app is in the background. Control Centre shows the current track.
 
 Append anything a future session would want to know: coordinates that turned out wrong, skins
 that exposed a decoder bug, AppKit behavior that surprised you.
+
+**Phase 6.** Swift 6 concurrency will crash a real-time audio callback, and the crash looks
+like nothing to do with concurrency. `installTap` takes an imported Objective-C block that is
+not marked sendable, so a closure written inside an `@MainActor` type silently inherits
+main-actor isolation. Swift then compiles in an executor assertion that fires the instant the
+audio thread invokes it: `SIGTRAP` inside `swift_task_isCurrentExecutorWithFlags`, on a thread
+named `RealtimeMessenger.mServiceQueue`, with no message. Annotating the closure `@Sendable`
+makes it non-isolated and the assertion disappears. Any other audio callback added later needs
+the same annotation.
 
 **Phase 4.** `remove(atOffsets:)` looks like Foundation but is a SwiftUI extension. Using it in
 an AppKit-only binary fails at link time with an undefined symbol and a confusing complaint

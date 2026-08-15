@@ -80,12 +80,63 @@ final class MainWindow: SkinWindow {
             case .shuffle: self.player.toggleShuffle()
             case .repeats: self.player.toggleRepeat()
             case .timeDisplay: self.player.toggleTimeMode()
-            case .equalizer, .playlist, .visualizer, .about:
-                break  // Phases 6 through 9.
+            case .visualizer, .clutterVisualization: self.cycleVisualizer()
+            case .clutterAlwaysOnTop: self.toggleAlwaysOnTop()
+            case .clutterDoubleSize: self.toggleDoubleSize()
+            case .equalizer, .playlist, .about, .clutterOptions, .clutterInfo:
+                break  // Phases 7 through 9.
             default: break
             }
         }
+
+        playerView.analyzer = player.analyzer
+        startMarquee()
+        startVisualizer()
     }
+
+    private func cycleVisualizer() {
+        playerView.visualizerMode = playerView.visualizerMode.next
+        playerView.needsDisplay = true
+    }
+
+    /// The visualizer redraws at about 20 frames a second, which is close to
+    /// what the original managed and far cheaper than matching the display.
+    private func startVisualizer() {
+        let timer = Timer(timeInterval: 1.0 / 20.0, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.playerView.stepVisualizer()
+            }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        visualizerTimer = timer
+    }
+
+    private var visualizerTimer: Timer?
+
+    // MARK: - Window options
+
+    private func toggleAlwaysOnTop() {
+        level = (level == .floating) ? .normal : .floating
+    }
+
+    private func toggleDoubleSize() {
+        skinScale = skinScale == 1 ? 2 : 1
+        applyContentSize(ClassicGeometry.mainSize)
+    }
+
+    /// The marquee advances a pixel at a time. Winamp's cadence is slow enough
+    /// to read and fast enough not to feel stuck.
+    private func startMarquee() {
+        let timer = Timer(timeInterval: 0.15, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                _ = self?.playerView.stepMarquee()
+            }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        marqueeTimer = timer
+    }
+
+    private var marqueeTimer: Timer?
 
     private func openFiles() {
         let panel = NSOpenPanel()

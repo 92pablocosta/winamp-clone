@@ -64,6 +64,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 if state.sampleRate != 44100 { failures.append("sample rate \(state.sampleRate ?? -1)") }
                 if !state.isStereo { failures.append("not detected as stereo") }
 
+                // The visualizer tap and the FFT have to have actually run.
+                var bars = [Float](repeating: 0, count: SpectrumAnalyzer.barCount)
+                var waveform = bars
+                player.analyzer.snapshot(into: &bars, waveform: &waveform)
+                let loudest = bars.max() ?? 0
+                let moved = waveform.contains { abs($0) > 0.001 }
+                if loudest <= 0.01 { failures.append("analyzer is silent (peak \(loudest))") }
+                if !moved { failures.append("oscilloscope waveform is flat") }
+
                 if failures.isEmpty {
                     print(
                         String(

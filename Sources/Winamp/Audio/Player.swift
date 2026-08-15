@@ -7,6 +7,7 @@ import Foundation
 final class Player {
     let engine = AudioEngine()
     let playlist = Playlist()
+    let analyzer = SpectrumAnalyzer()
 
     private(set) var state = PlayerDisplayState()
     var onStateChange: ((PlayerDisplayState) -> Void)?
@@ -22,6 +23,11 @@ final class Player {
         state.volume = Double(engine.volume)
         engine.onPlaybackFinished = { [weak self] in
             self?.trackFinished()
+        }
+        // The handler runs on a real-time audio thread. `SpectrumAnalyzer` is
+        // built for exactly that: everything it touches is preallocated.
+        engine.installVisualizerTap { [analyzer] buffer in
+            analyzer.process(buffer)
         }
         startTicking()
     }
@@ -105,6 +111,7 @@ final class Player {
 
     func stop() {
         engine.stop()
+        analyzer.clear()
         state.status = .stopped
         state.elapsed = 0
         state.position = 0
