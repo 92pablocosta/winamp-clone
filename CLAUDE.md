@@ -33,13 +33,20 @@ signing is enough to run locally.
 ## Other commands
 
 ```bash
-swift run GenBaseSkin --out Resources/BaseSkin    # regenerate the default skin art
+swift run WinampCheck                                # verification harness; non-zero on failure
+swift run GenBaseSkin --out Resources/BaseSkin       # regenerate the default skin art
 swift run SkinDump path/to/skin.wsz --out /tmp/dump  # decode a skin, write every sprite as PNG
-swift test
+swift Scripts/winbounds.swift                        # on-screen window geometry, from the window server
 ```
 
 `SkinDump` is the main debugging tool for the skin pipeline. When a skin renders wrong, dump
 its sprites to PNG and look at them before touching rendering code.
+
+`WinampCheck` stands in for a test target — see the gotcha below on why there isn't one. Every
+phase adds its checks to `Sources/WinampCheck/`.
+
+`winbounds.swift` reads window geometry from the window server rather than from the app, which
+is the only honest way to confirm a window really is 275×116 on screen.
 
 ---
 
@@ -47,16 +54,22 @@ its sprites to PNG and look at them before touching rendering code.
 
 ```
 Sources/
+  WinampSkin/        library: zip reader, BMP decoder, sprite atlas, .txt config parsers.
+                     No AppKit, so the command line tools can link it too.
   Winamp/            the application
     Audio/           AVAudioEngine graph, EQ, FFT tap, playlist model, metadata
-    Skin/            zip reader, BMP decoder, sprite atlas, .txt config parsers
     Views/           NSView subclasses that blit sprites; buttons, sliders, bitmap fonts
     Windows/         one NSWindow per Winamp window, plus the docking/snapping manager
     Vis/             spectrum analyzer and oscilloscope
     Library/         media library index and folder scanning
-    Support/         preferences, global hotkeys, file associations
-  GenBaseSkin/       standalone tool: draws our original default skin art, emits BMPs
-  SkinDump/          standalone tool: decodes a skin and writes sprites as PNGs
+    Support/         geometry constants, menus, preferences, hotkeys
+  GenBaseSkin/       tool: draws our original default skin art, emits BMP sheets
+  SkinDump/          tool: decodes a skin and writes every sprite as a PNG
+  WinampCheck/       verification harness, in place of a test target
+Scripts/
+  bundle.sh          assembles build/Winamp.app by hand
+  run.sh             build + bundle + launch
+  winbounds.swift    reports real on-screen window geometry
 ```
 
 ### The audio graph
@@ -130,6 +143,13 @@ window frames together, not by parenting views.
 
 ## Gotchas discovered the hard way
 
+- **There is no test target, on purpose.** XCTest ships only with Xcode, so `import XCTest`
+  fails outright. The Command Line Tools do include `Testing.framework`, but it sits outside
+  the SDK search path, and once wired up with `-F` and two `-rpath`s it links, runs, and then
+  discovers zero tests. Both paths were tried and abandoned. Use `WinampCheck`.
+- **Measure windows only after they settle.** A window read immediately after `open` reports a
+  scaled-down frame — a 275×116 window measures 271×114 mid-appearance. Take the reading a
+  second time before believing it.
 - **Old BMPs break `NSImage`.** Classic skins ship 24-bit BI_RGB, 8-bit indexed, 4-bit,
   BI_BITFIELDS, RLE8, and negative-height (top-down) variants. ImageIO refuses several of
   them. `BMPDecoder.swift` is a from-scratch decoder for exactly this reason — do not
@@ -180,6 +200,8 @@ Verified sprite-sheet dimensions (minimum, in pixels):
 
 - Swift 6 strict concurrency. UI is `@MainActor`. Audio callbacks are not — keep the boundary
   explicit and narrow.
+- Deployment target is macOS 14. Keep `Package.swift` and `MIN_MACOS` in `Scripts/bundle.sh`
+  in agreement.
 - `Skin` is an immutable value type. Changing skins replaces it wholesale and triggers a full
   redraw; nothing mutates a loaded skin in place.
 - Sprite names are an enum, not strings, so a typo is a compile error.

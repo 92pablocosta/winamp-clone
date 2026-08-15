@@ -34,21 +34,26 @@ usable from the end of Phase 6.
 Get a window on screen and the build loop working. Everything after depends on this being
 painless.
 
-- [ ] `Package.swift` — executable target `Winamp` (platform `.macOS(.v13)`), tool targets
-      `GenBaseSkin` and `SkinDump`, test target. Strict concurrency on.
-- [ ] `Sources/Winamp/main.swift` + `AppDelegate.swift` — `NSApplication` with
-      `.regular` activation policy, one borderless transparent 275×116 window painted flat
-      charcoal so we can see it exists.
-- [ ] `Scripts/bundle.sh` — assemble `build/Winamp.app`: binary into `Contents/MacOS/`,
-      generated `Info.plist` (bundle id `com.pablo.winamp`, `LSMinimumSystemVersion`,
-      `NSHighResolutionCapable`), `Resources/` copied in, SwiftPM resource bundle copied in,
-      then `codesign -s - --force --deep`.
-- [ ] `Scripts/run.sh` — build + bundle + open, one command.
-- [ ] `.gitignore` — `.build/`, `build/`, `*.wsz`, `.DS_Store`.
-- [ ] `git init` and an initial commit.
+- [x] `Package.swift` — library target `WinampSkin`, app target `Winamp`, tool targets
+      `GenBaseSkin`, `SkinDump`, `WinampCheck`. Swift 6 language mode, macOS 14 floor.
+- [x] `Sources/Winamp/main.swift` + `AppDelegate.swift` — `NSApplication` with `.regular`
+      activation policy, one borderless transparent 275×116 window painted flat charcoal.
+- [x] `Sources/Winamp/Windows/SkinWindow.swift` — borderless, transparent, key-capable base
+      window with an integer `skinScale` and top-left-anchored resizing.
+- [x] `Sources/Winamp/Support/Geometry.swift` — the fixed classic geometry constants.
+- [x] `Sources/Winamp/Support/MainMenu.swift` — minimal menu bar so ⌘Q and ⌘H work.
+- [x] `Sources/WinampSkin/SkinFile.swift` — the sheet and config-file tables with their
+      nominal sizes.
+- [x] `Scripts/bundle.sh` — assemble `build/Winamp.app`: binary, generated `Info.plist`,
+      resources, SwiftPM resource bundles, ad-hoc `codesign`.
+- [x] `Scripts/run.sh` — kill any running copy, build, bundle, open.
+- [x] `Scripts/winbounds.swift` — read real on-screen window geometry from the window server.
+- [x] `Sources/WinampCheck/` — verification harness replacing the test target.
+- [x] `.gitignore`, `git init`, initial commit.
 
-**Verify:** `./Scripts/run.sh` opens a borderless charcoal rectangle at exactly 275×116 that
-can be dragged and quit with ⌘Q. Confirm the size with a screenshot, not by eye.
+**Verify:** ✅ `./Scripts/run.sh` opens a borderless charcoal window, draggable, ⌘Q quits.
+`swift Scripts/winbounds.swift` reports `275x116` from the window server. `swift run
+WinampCheck` passes 43 checks.
 
 ---
 
@@ -325,4 +330,18 @@ while the app is in the background. Control Centre shows the current track.
 Append anything a future session would want to know: coordinates that turned out wrong, skins
 that exposed a decoder bug, AppKit behavior that surprised you.
 
-- _(nothing yet)_
+**Phase 0.** No test target exists. `import XCTest` fails outright — XCTest ships with Xcode,
+not the Command Line Tools. The CLT do bundle `Testing.framework`, but it lives outside the SDK
+search path; adding `-F` plus `-rpath` entries for both the framework directory and
+`Library/Developer/usr/lib` gets it to compile, link, and run, at which point it discovers zero
+tests and exits 0. Both routes were tried and abandoned in favour of `WinampCheck`, a plain
+executable. This is the better fit anyway: the verification this project needs is pixel and
+byte comparison, which a real program does better than a test macro.
+
+**Phase 0.** Deployment target moved from macOS 13 to 14 while chasing the above; there was no
+reason to support 13 and it silenced a link warning. `Package.swift` and `MIN_MACOS` in
+`Scripts/bundle.sh` must stay in agreement.
+
+**Phase 0.** Window geometry measured immediately after `open` is wrong. A 275×116 window
+reports 271×114 while it is still animating into place. Always take a second reading before
+trusting a geometry check — this will matter for every coordinate verification from Phase 3 on.
