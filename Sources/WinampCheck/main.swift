@@ -9,6 +9,7 @@ runSkinFileChecks(check)
 runAtlasChecks(check)
 runDecoderChecks(check)
 runConfigChecks(check)
+runBaseSkinChecks(check)
 runSkinCorpusChecks(check)
 
 check.finish()

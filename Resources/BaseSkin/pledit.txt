@@ -1,0 +1,8 @@
+[Text]
+Normal=#22E85C
+Current=#FFFFFF
+NormalBG=#000000
+SelectedBG=#1E2E62
+mbFG=#22E85C
+mbBG=#000000
+Font=Monaco

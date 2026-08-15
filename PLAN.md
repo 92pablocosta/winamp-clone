@@ -101,21 +101,22 @@ passes 1072 checks, covering synthetic BMPs for every decoder path the corpus do
 Our own art, drawn in code, at exact spec geometry. Generated rather than hand-painted so the
 palette stays editable and the geometry stays provably correct.
 
-- [ ] `GenBaseSkin/Palette.swift` — every color, bevel highlight/shadow, and LED tone in one
+- [x] `GenBaseSkin/Palette.swift` — every color, bevel highlight/shadow, and LED tone in one
       place. Dark charcoal body, green display text, the classic look, our own pixels.
-- [ ] `GenBaseSkin/BMPEncoder.swift` — write 24-bit `BI_RGB` BMPs.
-- [ ] `GenBaseSkin/SheetPainter.swift` — a small drawing vocabulary: `bevelRect`, `led`,
+- [x] `GenBaseSkin/BMPEncoder.swift` — write 24-bit `BI_RGB` BMPs.
+- [x] `GenBaseSkin/SheetPainter.swift` — a small drawing vocabulary: `bevelRect`, `led`,
       `glyph`, `gradientBar`, `sliderTrack`. Every sheet is painted with these.
-- [ ] Paint the main-window sheets: `main.bmp` `titlebar.bmp` `cbuttons.bmp` `shufrep.bmp`
+- [x] Paint the main-window sheets: `main.bmp` `titlebar.bmp` `cbuttons.bmp` `shufrep.bmp`
       `posbar.bmp` `volume.bmp` `balance.bmp` `monoster.bmp` `playpaus.bmp` `numbers.bmp`
       `nums_ex.bmp` `text.bmp`.
-- [ ] Paint `eqmain.bmp` and `eq_ex.bmp`.
-- [ ] Paint `pledit.bmp`, and write `pledit.txt` and `viscolor.txt`.
-- [ ] Emit into `Resources/BaseSkin/`; commit the output so the app builds without running
+- [x] Paint `eqmain.bmp` and `eq_ex.bmp`.
+- [x] Paint `pledit.bmp`, and write `pledit.txt` and `viscolor.txt`.
+- [x] Emit into `Resources/BaseSkin/`; commit the output so the app builds without running
       the generator.
 
-**Verify:** run `GenBaseSkin`, then run `SkinDump` on the generated directory. Every sprite
-in the atlas resolves, and each sheet's dimensions match the table in `CLAUDE.md` exactly.
+**Verify:** ✅ Done. `swift run GenBaseSkin` emits all 15 sheets at exactly the atlas
+dimensions, and `swift run SkinDump Resources/BaseSkin` resolves **192/192 sprites with zero
+warnings** — the only skin in the project that is completely clean, as the fallback must be.
 
 ---
 
